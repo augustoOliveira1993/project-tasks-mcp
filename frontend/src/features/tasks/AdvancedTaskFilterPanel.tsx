@@ -53,7 +53,10 @@ export function OptionValuePicker({ options, value, ariaLabel, multiple, boolean
   const normalizedSearch = normalizeOptionSearch(search.trim());
   const filteredOptions = options.filter(option => normalizeOptionSearch(`${option.label} ${option.value}`).includes(normalizedSearch));
   const close = () => { setOpen(false); setSearch(''); triggerRef.current?.focus(); };
-  const wrapPanel = (panel: ReactNode) => popover ? createPortal(panel, document.body) : panel;
+  // Dentro de um Sheet/Dialog modal o portal precisa ficar dentro do conteúdo do diálogo:
+  // em document.body o Radix trata o clique como "fora" (fecha o painel) e bloqueia eventos.
+  const portalTarget = () => triggerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body;
+  const wrapPanel = (panel: ReactNode) => popover ? createPortal(panel, portalTarget()) : panel;
   function selectValue(selected: string) {
     if (multiple) {
       onChange(selectedValues.includes(selected) ? selectedValues.filter(value => value !== selected) : [...selectedValues, selected]);
