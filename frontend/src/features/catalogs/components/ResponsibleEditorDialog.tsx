@@ -79,7 +79,7 @@ async function loadCredentials(token: string, email: string) {
   return items;
 }
 
-export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, onOpenChange, onChanged, notify }: {
+export function ResponsibleEditorDialog({ open, token, nonce, email, projects, systemAdmin, avatarUrl, onOpenChange, onChanged, notify }: {
   open: boolean;
   token: string;
   nonce: string;
