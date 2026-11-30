@@ -59,7 +59,6 @@ const credentialMeta = 'mt-1 block text-[11px] text-[#6f7b8c]';
 const actionButton = 'h-auto min-h-[34px] min-w-0 w-full justify-center px-2 text-[11px] leading-[1.2] font-bold whitespace-normal';
 const actionSecondary = `${actionButton} border-[#e1e5ed] bg-white text-[#5d697b] hover:border-[#ccd2df] hover:bg-[#fafbff]`;
 const actionDanger = `${actionButton} border-[#b3404a] bg-[#b3404a] text-white enabled:hover:border-[#922f38] enabled:hover:bg-[#922f38] disabled:cursor-not-allowed disabled:opacity-55`;
-const actionSelect = 'col-span-full h-9 w-full min-w-0 rounded-[7px] border border-[#e1e5ed] bg-white px-[7px] py-[5px] text-[11px] text-[#344054] disabled:bg-[#f5f6f9] disabled:text-[#9aa3b1]';
 
 const emptyState = 'grid justify-items-center gap-2 px-3.5 py-[30px] text-center';
 const emptyTitle = 'font-display text-[13px] leading-[normal] font-bold text-[#394558]';
@@ -95,7 +94,6 @@ export function AdminPanel({ project, projects, onChanged, notify, token, canHar
   const [credentialProjectId, setCredentialProjectId] = useState(systemAdmin ? '' : project._id);
   const [credentialLimit, setCredentialLimit] = useState(25);
   const [credentialCursors, setCredentialCursors] = useState<Array<string | undefined>>([undefined]);
-  const [grantSelectRevision, setGrantSelectRevision] = useState(0);
   useEffect(() => {
     setCredentialProjectId(systemAdmin ? '' : project._id);
     setCredentialCursors([undefined]);
@@ -119,13 +117,10 @@ export function AdminPanel({ project, projects, onChanged, notify, token, canHar
   const bindingMutation = useMutation({
     mutationFn: (body: Record<string, unknown>) => request<Project>(token, '/admin', { body })
   });
-  const grantMutation = useMutation({
-    mutationFn: (body: Record<string, unknown>) => request<{ credentialId: string; projectId: string; role: string; version: number; alreadyGranted: boolean }>(token, '/admin', { body })
-  });
   const revokeMutation = useMutation({
     mutationFn: (body: Record<string, unknown>) => request<{ credentialId: string }>(token, '/admin', { body })
   });
-  const busy = issueMutation.isPending || bindingMutation.isPending || grantMutation.isPending;
+  const busy = issueMutation.isPending || bindingMutation.isPending;
 
   async function confirmAction() {
     if (!confirmation || confirmationPending) return;
@@ -182,24 +177,6 @@ export function AdminPanel({ project, projects, onChanged, notify, token, canHar
           notify('Nova credencial emitida. Copie o token agora; ele não será exibido novamente.', 'success');
           await queryClient.invalidateQueries({ queryKey: ['admin-credentials'] });
           onChanged();
-        } catch (error) { notify(errorMessage(error), 'error'); }
-      }
-    });
-  }
-
-  async function grantProject(credential: AdminCredential, projectId: string) {
-    const target = projects.find(item => item._id === projectId);
-    if (!target || credential.state !== 'active' || credential.scope !== 'human') return;
-    setConfirmation({
-      title: 'Conceder acesso ao projeto?',
-      description: `Conceder a ${credential.email} acesso ao projeto ${target.name}? As credenciais desse e-mail também passarão a acessar o projeto.`,
-      confirmLabel: 'Conceder acesso',
-      action: async () => {
-        try {
-          const result = await grantMutation.mutateAsync({ action: 'grant_credential_project', operationId: operationId(), projectId: target._id, version: target.version, credentialId: credential.credentialId });
-          notify(result.alreadyGranted ? `${credential.email} já tinha acesso a ${target.name}.` : `Acesso a ${target.name} adicionado à credencial existente de ${credential.email}.`, result.alreadyGranted ? 'info' : 'success');
-          await queryClient.invalidateQueries({ queryKey: ['admin-credentials'] });
-          await onChanged();
         } catch (error) { notify(errorMessage(error), 'error'); }
       }
     });
@@ -284,8 +261,6 @@ export function AdminPanel({ project, projects, onChanged, notify, token, canHar
       {credentialScope === 'agent' && <p className="mb-2.5 text-[11px] text-[#758093]" role="note">A consulta de agentes é global e exige credencial de administrador do sistema.</p>}
       {credentialsQuery.isPending ? <div className="px-[18px] py-7 text-center text-[11px] text-[#8792a2]" role="status">Carregando credenciais…</div> : credentialsQuery.isError ? <div className={notice.error} role="alert">{errorMessage(credentialsQuery.error)}</div> : credentialsQuery.data?.items.length ? <Table className="min-w-[900px] border-collapse text-left"><TableHeader><TableRow><TableHead className={thCell}>E-mail</TableHead><TableHead className={thCell}>ID da credencial</TableHead><TableHead className={thCell}>Escopo</TableHead><TableHead className={thCell}>Estado</TableHead><TableHead className={thCell}>Projeto / emissão</TableHead><TableHead className={thCell}>Ação</TableHead></TableRow></TableHeader><TableBody>{credentialsQuery.data.items.map(credential => {
         const targetProject = credential.projectId ? projects.find(item => item._id === credential.projectId) : undefined;
-        const linkedProjectIds = new Set((credential.projects ?? []).map(item => item.projectId));
-        const availableProjects = projects.filter(item => !linkedProjectIds.has(item._id));
         const canReissue = credential.scope === 'agent' || Boolean(targetProject);
         return <TableRow key={credential.credentialId}>
           <TableCell className={`${tdCell} whitespace-normal`}><strong className="text-[12px] font-[650] text-[#394558] wrap-anywhere">{credential.email}</strong></TableCell>
@@ -293,7 +268,7 @@ export function AdminPanel({ project, projects, onChanged, notify, token, canHar
           <TableCell className={tdCell}><span>{credential.scope === 'agent' ? 'Agente' : 'Pessoa'}</span>{credential.systemAdmin && <small className={credentialMeta}>Administrador do sistema</small>}{credential.role && <small className={credentialMeta}>{credential.role}</small>}</TableCell>
           <TableCell className={tdCell}><Badge tone={credential.state === 'active' ? 'green' : 'muted'} size="lg">{credential.state === 'active' ? 'Ativa' : 'Revogada'}</Badge></TableCell>
           <TableCell className={`${tdCell} whitespace-normal`}><span className="block max-w-[280px] wrap-anywhere">{credential.projects?.length ? credential.projects.map(item => `${item.projectName ?? 'Projeto'}${item.role ? ` · ${item.role}` : ''}`).join(', ') : credential.projectName ?? (credential.scope === 'agent' ? 'Global' : 'Sem projeto')}</span><small className={credentialMeta}>{credential.createdAt ? new Date(credential.createdAt).toLocaleString('pt-BR') : 'Data indisponível'}</small></TableCell>
-          <TableCell className={tdCell}><div className="grid min-w-[210px] grid-cols-2 gap-1.5">{systemAdmin && credential.scope === 'human' && credential.state === 'active' && <Select key={`${credential.credentialId}-${grantSelectRevision}`} disabled={grantMutation.isPending || availableProjects.length === 0} onValueChange={projectId => { void grantProject(credential, projectId); setGrantSelectRevision(value => value + 1); }}><SelectTrigger className={actionSelect} aria-label={`Adicionar projeto à credencial de ${credential.email}`}><SelectValue placeholder={availableProjects.length ? 'Adicionar projeto…' : 'Todos já vinculados'} /></SelectTrigger><SelectContent>{availableProjects.map(item => <SelectItem value={item._id} key={item._id}>{item.name}</SelectItem>)}</SelectContent></Select>}<Button type="button" variant="outline" className={actionSecondary} onClick={() => void reissue(credential)} disabled={issueMutation.isPending || !canReissue} title={!canReissue ? 'Não há projeto autorizado associado para emitir acesso.' : undefined}>Gerar novo token</Button>{systemAdmin && credential.state === 'active' && <Button type="button" variant="destructive" className={actionDanger} onClick={() => void revokeCredential(credential)} disabled={revokeMutation.isPending} aria-label={`Revogar credencial ${credential.credentialId}`}>Revogar credencial</Button>}</div></TableCell>
+          <TableCell className={tdCell}><div className="grid min-w-[210px] gap-1.5"><Button type="button" variant="outline" className={actionSecondary} onClick={() => void reissue(credential)} disabled={issueMutation.isPending || !canReissue} title={!canReissue ? 'Não há projeto autorizado associado para emitir acesso.' : undefined}>Gerar novo token</Button>{systemAdmin && credential.state === 'active' && <Button type="button" variant="destructive" className={actionDanger} onClick={() => void revokeCredential(credential)} disabled={revokeMutation.isPending} aria-label={`Revogar credencial ${credential.credentialId}`}>Revogar credencial</Button>}</div></TableCell>
         </TableRow>;
       })}</TableBody></Table> : <div className={emptyState}><h3 className={emptyTitle}>Nenhuma credencial encontrada</h3><p className={emptyText}>Ajuste os filtros ou emita a primeira credencial para este escopo.</p></div>}
       <div className="flex items-center justify-between gap-2.5 pt-3 text-[11px] text-[#687487] max-[760px]:flex-col max-[760px]:items-start"><span>Página {credentialCursors.length}{credentialsQuery.data?.items.length ? ` · ${credentialsQuery.data.items.length} registro(s)` : ''}</span><div className="flex items-center gap-2"><Button type="button" variant="outline" size="sm" onClick={() => setCredentialCursors(values => values.slice(0, -1))} disabled={credentialCursors.length <= 1 || credentialsQuery.isFetching}>Anterior</Button><Button type="button" variant="outline" size="sm" onClick={() => { if (credentialsQuery.data?.next) setCredentialCursors(values => [...values, credentialsQuery.data!.next!]); }} disabled={!credentialsQuery.data?.next || credentialsQuery.isFetching}>Próxima</Button></div></div>

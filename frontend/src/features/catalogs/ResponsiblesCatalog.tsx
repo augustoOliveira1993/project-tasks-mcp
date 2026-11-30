@@ -43,7 +43,7 @@ export function ResponsiblesCatalog({ token, nonce, projects, project, systemAdm
   const visible = filterResponsibles(items, search, kind);
 
   return <section className={screen}>
-    <div className={screenHeading}><div><h2 className={screenTitle}>Responsáveis</h2><p className={screenDescription}>Pessoas e agentes de IA que podem receber tarefas. Cada cadastro gera os tokens e define os projetos de acesso.</p></div><Button type="button" variant="default" className={screenAction} aria-haspopup="dialog" aria-expanded={creating} onClick={() => setCreating(true)}>Novo responsável</Button></div>
+    <div className={screenHeading}><div><h2 className={screenTitle}>Responsáveis</h2><p className={screenDescription}>Pessoas e agentes de IA que podem receber tarefas. Edite um responsável para consultar credenciais e gerenciar projetos de acesso.</p></div><Button type="button" variant="default" className={screenAction} aria-haspopup="dialog" aria-expanded={creating} onClick={() => setCreating(true)}>Novo responsável</Button></div>
     {creating && <ResponsibleRegistration key={token} open={creating} onOpenChange={setCreating} token={token} projects={projects} currentProjectId={project?._id ?? ''} systemAdmin={systemAdmin} knownEmails={items.map(item => item.email)} notify={notify} onChanged={async () => { await query.refetch(); await onChanged(); }} />}
     <section className={tableCard} aria-labelledby="responsibles-title">
       <div className={sectionHeading}><div><h3 id="responsibles-title" className={sectionTitle}>Responsáveis cadastrados</h3><p className={sectionDescription}>{systemAdmin ? 'Todos os projetos e agentes' : `Pessoas com acesso a ${project?.name ?? 'o projeto ativo'}`} · {plural(items.length, 'responsável', 'responsáveis')}</p>{!systemAdmin && <p className="mt-1 text-xs text-muted-foreground">Edição de fotos e revogação de tokens exigem administração do sistema.</p>}</div></div>
@@ -63,6 +63,6 @@ export function ResponsiblesCatalog({ token, nonce, projects, project, systemAdm
         </TableRow>)}</TableBody>
       </Table></div> : <div className={emptyState}><h3 className={emptyTitle}>{items.length ? 'Nenhum responsável nesse filtro' : 'Nenhum responsável cadastrado'}</h3><p className={emptyText}>{items.length ? 'Ajuste a busca ou o tipo.' : 'Use “Novo responsável” para cadastrar o primeiro e gerar os tokens.'}</p></div>}
     </section>
-    {systemAdmin && editing && <ResponsibleEditorDialog open token={token} nonce={nonce} email={editing.email} avatarUrl={editing.avatarUrl} onOpenChange={open => { if (!open) setEditing(null); }} notify={notify} onChanged={async () => { await query.refetch(); await onChanged(); }} />}
+    {systemAdmin && editing && <ResponsibleEditorDialog open token={token} nonce={nonce} email={editing.email} projects={projects} systemAdmin={systemAdmin} avatarUrl={editing.avatarUrl} onOpenChange={open => { if (!open) setEditing(null); }} notify={notify} onChanged={async () => { await query.refetch(); await onChanged(); }} />}
   </section>;
 }

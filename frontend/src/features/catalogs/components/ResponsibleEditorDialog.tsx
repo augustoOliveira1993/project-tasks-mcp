@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { listAdminCredentials, operationId, request } from '../../../api';
-import type { AdminCredential, ResponsibleProfile } from '../../../api';
+import { ApiRequestError, listAdminCredentials, listProjects, operationId, request } from '../../../api';
+import type { AdminCredential, Project, ProjectSummary, ResponsibleProfile } from '../../../api';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog';
 import { ErrorNotice } from '../../../components/ui/ErrorNotice';
 import { SkeletonRows } from '../../../components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { formatDate, errorMessage } from '../../../lib/format';
 import { notice, buttonSecondary } from '../../../components/ui/classes';
 
@@ -83,6 +84,8 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
   token: string;
   nonce: string;
   email: string;
+  projects: Project[];
+  systemAdmin: boolean;
   avatarUrl?: string;
   onOpenChange: (open: boolean) => void;
   onChanged: () => void | Promise<unknown>;
@@ -96,6 +99,9 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
   const [pendingAvatar, setPendingAvatar] = useState<PreparedAvatar | null>(null);
   const [removedAvatar, setRemovedAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [grantingProject, setGrantingProject] = useState(false);
+  const [grantProjectSelection, setGrantProjectSelection] = useState<Project | null>(null);
+  const [grantSelectRevision, setGrantSelectRevision] = useState(0);
   const credentials = useQuery({
     queryKey: ['admin-credentials', 'responsible-editor', nonce, email.toLowerCase()],
     queryFn: () => loadCredentials(token, email),
@@ -105,6 +111,72 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
   });
   const previewUrl = pendingAvatar ? `data:${pendingAvatar.contentType};base64,${pendingAvatar.data}` : removedAvatar ? undefined : avatarUrl;
   const matchingCredentials = credentials.data ?? [];
+  const activeHumanCredential = matchingCredentials.find(item => item.scope === 'human' && item.state === 'active');
+  const linkedProjects = Array.from(new Map(matchingCredentials.flatMap(item => item.projects ?? []).map(item => [item.projectId, item] as const)).values());
+  const linkedProjectIds = new Set(linkedProjects.map(item => item.projectId));
+  const availableProjects = projects.filter(item => !linkedProjectIds.has(item._id));
+
+  function isProjectVersionConflict(error: unknown): error is ApiRequestError {
+    return error instanceof ApiRequestError && error.status === 409 && error.message === 'Project version conflict or archived';
+  }
+
+  function setCachedProjectVersion(projectId: string, version: number) {
+    queryClient.setQueryData<ProjectSummary[]>(['admin-projects', nonce], current => current?.map(item => item.project._id === projectId
+      ? { ...item, project: { ...item.project, version } }
+      : item));
+  }
+
+  async function submitProjectGrant(project: Project, credential: AdminCredential) {
+    return request<{ credentialId: string; projectId: string; role: string; version: number; alreadyGranted: boolean }>(token, '/admin', {
+      body: { action: 'grant_credential_project', operationId: operationId(), projectId: project._id, version: project.version, credentialId: credential.credentialId }
+    });
+  }
+
+  async function confirmProjectGrant() {
+    if (!grantProjectSelection || !activeHumanCredential) return;
+    setGrantingProject(true);
+    try {
+      let target = grantProjectSelection;
+      let result: Awaited<ReturnType<typeof submitProjectGrant>> | undefined;
+      try {
+        result = await submitProjectGrant(target, activeHumanCredential);
+      } catch (error) {
+        if (!isProjectVersionConflict(error)) throw error;
+        const refreshedProjects = await listProjects(token);
+        queryClient.setQueryData<ProjectSummary[]>(['admin-projects', nonce], refreshedProjects);
+        const refreshedTarget = refreshedProjects.find(item => item.project._id === target._id)?.project;
+        if (!refreshedTarget) throw new Error('O projeto não está mais ativo ou disponível. Atualizei a lista de projetos; escolha outro.');
+        target = refreshedTarget;
+        try {
+          result = await submitProjectGrant(target, activeHumanCredential);
+        } catch (retryError) {
+          if (!isProjectVersionConflict(retryError)) throw retryError;
+          let projectIsActive = true;
+          try {
+            const latestProjects = await listProjects(token);
+            queryClient.setQueryData<ProjectSummary[]>(['admin-projects', nonce], latestProjects);
+            projectIsActive = latestProjects.some(item => item.project._id === target._id);
+          } catch { /* Keep the conflict message actionable if the refresh is temporarily unavailable. */ }
+          if (!projectIsActive) throw new Error('O projeto não está mais ativo ou disponível. Atualizei a lista de projetos; escolha outro.');
+          throw new Error('O projeto mudou novamente durante a concessão. Atualizei a lista quando possível; selecione-o e tente outra vez.');
+        }
+      }
+      if (!result) throw new Error('Não foi possível confirmar o acesso ao projeto. Atualize a lista e tente novamente.');
+      setCachedProjectVersion(target._id, result.version);
+      setGrantProjectSelection(null);
+      notify(result.alreadyGranted ? `${email} já tinha acesso a ${target.name}.` : `Acesso a ${target.name} concedido para ${email}.`, result.alreadyGranted ? 'info' : 'success');
+      try {
+        await Promise.all([credentials.refetch(), queryClient.invalidateQueries({ queryKey: ['admin-credentials'] }), onChanged()]);
+      } catch {
+        notify('Acesso concedido, mas a lista não foi atualizada. Atualize os dados para ver o projeto.', 'info');
+      }
+    } catch (error) {
+      setGrantProjectSelection(null);
+      notify(errorMessage(error), 'error');
+    } finally {
+      setGrantingProject(false);
+    }
+  }
 
   async function confirmRevoke() {
     if (!selectedCredential) return;
@@ -174,7 +246,7 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
   }
 
   return <>
-    <Dialog open={open} onOpenChange={next => { if (!revoking && !savingAvatar && !preparingAvatar) onOpenChange(next); }}>
+    <Dialog open={open} onOpenChange={next => { if (!revoking && !savingAvatar && !preparingAvatar && !grantingProject) onOpenChange(next); }}>
       <DialogContent className="flex max-h-[min(90dvh,820px)] w-[calc(100%-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b border-border px-5 py-5 sm:px-6">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Responsável · administração</p>
@@ -203,6 +275,17 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
             {avatarError && <p className={notice.error} role="alert">{avatarError}</p>}
           </section>
 
+          {systemAdmin && <section aria-labelledby="responsible-project-access-title" className="grid gap-3">
+            <div><h3 id="responsible-project-access-title" className="text-sm font-semibold text-foreground">Projetos com acesso</h3><p className="mt-1 text-xs text-muted-foreground">O acesso é vinculado ao e-mail e vale para as credenciais humanas ativas deste responsável.</p></div>
+            {credentials.isPending ? <p className="text-xs text-muted-foreground" role="status">Carregando projetos com acesso…</p> : credentials.isError ? <p className="text-xs text-muted-foreground">Atualize a lista de credenciais para gerenciar os projetos deste responsável.</p> : <>
+              {linkedProjects.length ? <div className="flex flex-wrap gap-1.5">{linkedProjects.map(item => <Badge key={item.projectId} variant="secondary">{item.projectName ?? 'Projeto'}</Badge>)}</div> : <p className="text-xs text-muted-foreground">Nenhum projeto associado.</p>}
+              {activeHumanCredential ? availableProjects.length ? <Select key={grantSelectRevision} disabled={grantingProject} onValueChange={projectId => { const selected = availableProjects.find(item => item._id === projectId); if (selected) setGrantProjectSelection(selected); setGrantSelectRevision(value => value + 1); }}>
+                <SelectTrigger className="w-full max-w-sm" aria-label="Adicionar projeto ao responsável"><SelectValue placeholder="Adicionar projeto…" /></SelectTrigger>
+                <SelectContent>{availableProjects.map(item => <SelectItem value={item._id} key={item._id}>{item.name}</SelectItem>)}</SelectContent>
+              </Select> : <p className="text-xs text-muted-foreground">{projects.length ? 'Todos os projetos ativos já estão associados.' : 'Nenhum projeto ativo disponível.'}</p> : <p className={notice.info} role="note">É necessária uma credencial humana ativa para conceder acesso a outro projeto.</p>}
+            </>}
+          </section>}
+
           <section aria-labelledby="responsible-credentials-title" className="grid gap-3">
             <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 id="responsible-credentials-title" className="text-sm font-semibold text-foreground">Credenciais</h3><p className="mt-1 text-xs text-muted-foreground">Revogar um token invalida somente a credencial selecionada.</p></div><Button type="button" variant="outline" size="sm" onClick={() => void credentials.refetch()} disabled={credentials.isFetching}>{credentials.isFetching ? 'Atualizando…' : 'Atualizar lista'}</Button></div>
             {credentials.isPending ? <SkeletonRows rows={3} label="Carregando credenciais…" /> : credentials.isError ? <ErrorNotice error={credentials.error} onRetry={() => void credentials.refetch()} title="Não foi possível carregar as credenciais" /> : matchingCredentials.length ? <div className="overflow-x-auto rounded-lg border border-border">
@@ -220,9 +303,10 @@ export function ResponsibleEditorDialog({ open, token, nonce, email, avatarUrl, 
             </div> : <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center"><p className="text-sm font-medium text-foreground">Nenhuma credencial encontrada</p><p className="mt-1 text-xs text-muted-foreground">Este responsável pode não ter tokens registrados.</p></div>}
           </section>
         </div>
-        <DialogFooter className="shrink-0 border-t border-border bg-muted/20 px-5 py-3 sm:px-6"><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={revoking || savingAvatar || preparingAvatar}>Fechar</Button></DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border bg-muted/20 px-5 py-3 sm:px-6"><Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={revoking || savingAvatar || preparingAvatar || grantingProject}>Fechar</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <ConfirmDialog open={Boolean(selectedCredential)} title="Revogar esta credencial?" description={selectedCredential ? `${selectedCredential.scope === 'agent' ? 'Token de agente' : 'Token de pessoa'} · ${selectedCredential.email} · ID ${selectedCredential.credentialId}. Somente este token será invalidado.` : ''} confirmLabel="Revogar token" pendingLabel="Revogando…" pending={revoking} onOpenChange={open => { if (!open && !revoking) setSelectedCredential(null); }} onConfirm={() => void confirmRevoke()} />
+    <ConfirmDialog open={Boolean(grantProjectSelection)} title="Conceder acesso ao projeto?" description={grantProjectSelection ? `Conceder a ${email} acesso a ${grantProjectSelection.name}? As credenciais humanas deste e-mail também passarão a acessar o projeto.` : ''} confirmLabel="Conceder acesso" pendingLabel="Concedendo…" pending={grantingProject} onOpenChange={open => { if (!open && !grantingProject) setGrantProjectSelection(null); }} onConfirm={() => void confirmProjectGrant()} />
   </>;
 }
