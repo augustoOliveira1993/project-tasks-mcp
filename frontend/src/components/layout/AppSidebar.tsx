@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { Activity, BarChart3, Check, CheckSquare, ChevronDown, Circle, CircleHelp, Copy, Folder, FolderKanban, GitBranch, Layers, LogOut, MessageSquareText, Settings2, Users } from 'lucide-react';
+import { Activity, BarChart3, Check, CheckSquare, ChevronDown, Circle, CircleHelp, Copy, Folder, FolderKanban, FolderOpen, GitBranch, Layers, LogOut, MessageSquareText, Settings2, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/Logo';
@@ -63,6 +63,7 @@ export function AppSidebar({ activeRoute, activeProjectId, projectName, projectV
   const sections: Array<{ title: string; entries: NavigationEntry[] }> = [
     { title: 'Projeto', entries: [
       { label: 'Tarefas', route: 'tasks', icon: CheckSquare, count: taskCount },
+      { label: 'Arquivos', route: 'files', icon: FolderOpen },
       { label: 'Dashboard', route: 'dashboard', icon: BarChart3 },
       { label: 'Conversas', route: 'conversations', icon: MessageSquareText, count: unreadConversationCount, unread: true },
       { label: 'Atividade', route: 'activity', icon: Activity }

@@ -3,7 +3,8 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableRow } from '../../../components/ui/table';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteTaskAttachment, downloadTaskAttachment, listTaskAttachments, MAX_TASK_ATTACHMENT_BYTES, renameTaskAttachment, uploadTaskAttachment, type TaskAttachment } from '../../../api';
+import { deleteTaskAttachment, downloadProjectFile, downloadTaskAttachment, listTaskAttachments, listTaskInheritedFiles, MAX_TASK_ATTACHMENT_BYTES, renameTaskAttachment, uploadTaskAttachment, type ProjectFile, type TaskAttachment } from '../../../api';
+import { formatSize, groupLabel, saveBlob } from '../../files/files-model';
 import { errorMessage, formatDate } from '../../../lib/format';
 import { plural } from '../../../lib/labels';
 import { ErrorNotice } from '../../../components/ui/ErrorNotice';
@@ -305,6 +306,26 @@ function AttachmentRow({ token, projectId, taskId, attachment, onViewed, onRenam
   </li>;
 }
 
+/** Arquivos da biblioteca do projeto vinculados à feature desta tarefa: leitura e download, sem edição. */
+function InheritedFiles({ token, nonce, projectId, taskId }: { token: string; nonce: string; projectId: string; taskId: string }) {
+  const inherited = useQuery({ queryKey: ['task-inherited-files', nonce, projectId, taskId], queryFn: () => listTaskInheritedFiles(token, projectId, taskId) });
+  const [error, setError] = useState('');
+  const items = inherited.data?.items ?? [];
+  if (!items.length) return null;
+  async function download(file: ProjectFile) {
+    setError('');
+    try { saveBlob(await downloadProjectFile(token, projectId, file.id), file.name); } catch (cause) { setError(`${file.name}: ${errorMessage(cause)}`); }
+  }
+  return <section className="grid gap-2 rounded-ui-md border border-line bg-[#f8f9fc] p-3" aria-label="Arquivos herdados da feature">
+    <div className="flex flex-wrap items-center gap-2"><h4 className="font-display text-[12px] font-bold text-ink">Herdados da feature</h4><span className="rounded-full border border-line px-2 py-0.5 text-ui-xs text-muted-strong">somente leitura · {items.length}</span></div>
+    {error && <p className={notice.error} role="alert">{error}</p>}
+    <ul className="m-0 grid list-none gap-1.5 p-0">{items.map(file => <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ui-sm border border-line bg-white px-3 py-2">
+      <span className="grid min-w-0 gap-0.5"><span className="font-mono text-ui-sm font-semibold wrap-anywhere text-ink">{file.name}</span><span className="text-ui-xs text-muted-strong">{groupLabel(file.group)} · {formatSize(file.size)}</span></span>
+      <Button type="button" className={buttonSecondarySmall} aria-label={`Baixar ${file.name}`} onClick={() => void download(file)}>⤓ Baixar</Button>
+    </li>)}</ul>
+  </section>;
+}
+
 export function TaskAttachmentsPanel({ token, nonce, projectId, taskId, onAttachmentViewed }: { token: string; nonce: string; projectId: string; taskId: string; onAttachmentViewed: (attachmentId: string) => void }) {
   const queryClient = useQueryClient();
   const queryKey = ['task-attachments', nonce, projectId, taskId];
@@ -377,6 +398,7 @@ export function TaskAttachmentsPanel({ token, nonce, projectId, taskId, onAttach
     {uploadMessage && <p className={notice.success} role="status">{uploadMessage}</p>}
     {actionMessage && <p className={notice.success} role="status" aria-live="polite">{actionMessage}</p>}
     {uploadErrors.length > 0 && <ul className="m-0 grid gap-[5px] rounded-ui-sm border border-[#efd7d9] bg-[#fffafa] py-2.5 pr-3 pl-7 text-ui-xs text-tone-red wrap-anywhere" role="alert">{uploadErrors.map((message, index) => <li key={index}>{message}</li>)}</ul>}
+    <InheritedFiles token={token} nonce={nonce} projectId={projectId} taskId={taskId} />
     {attachments.isPending ? <p className={emptyInline} role="status">Carregando arquivos…</p>
       : attachments.isError ? <ErrorNotice error={attachments.error} onRetry={() => void attachments.refetch()} retrying={attachments.isFetching} title="Não foi possível carregar os arquivos" />
         : attachments.data?.length ? <ul className="m-0 grid list-none gap-2 p-0">{attachments.data.map(attachment => <AttachmentRow key={attachment.id} token={token} projectId={projectId} taskId={taskId} attachment={attachment} onViewed={onAttachmentViewed} onRename={rename} onDelete={remove} />)}</ul>

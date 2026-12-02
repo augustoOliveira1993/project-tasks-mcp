@@ -20,6 +20,7 @@ import { ProjectMemoryService } from './services/project-memory-service.js';
 import { exportProject } from './services/project-export-service.js';
 import { importProject, ProjectImportError } from './services/project-import-service.js';
 import { eventOrigin } from './event-origin.js';
+import { zipStore } from './zip-store.js';
 import { areasForProject } from './area-catalog.js';
 import { normalizeGitRemote } from './git-remote.js';
 import { tools, adminSchema, approveActionProposalSchema, approveTasksSchema, changeTaskStatusSchema, setTaskAcceptanceCriterionSchema, setTaskCheckedSchema, projectDataPatch, featureData, taskDataPatch, states, id as idSchema, userId as userIdSchema } from './schema.js';
@@ -30,6 +31,20 @@ export class DomainError extends Error { constructor(message: string, public sta
 export type Actor = { id: string; userId: string; scope: string; systemAdmin: boolean; projectToken?: string; sessionId?: string; jobId?: string; runnerId?: string; clientName?: string };
 export const TASK_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 export const TASK_ATTACHMENT_MCP_REQUEST_BYTES = Math.ceil(TASK_ATTACHMENT_MAX_BYTES / 3) * 4 + 16 * 1024;
+export const PROJECT_FILE_GROUPS = ['documents', 'flows', 'screens', 'other'] as const;
+export type ProjectFileGroup = typeof PROJECT_FILE_GROUPS[number];
+const PROJECT_FILE_ZIP_FOLDERS: Record<ProjectFileGroup, string> = { documents: 'documentos', flows: 'fluxos', screens: 'telas', other: 'outros' };
+const PROJECT_FILE_ZIP_MAX_ENTRIES = 500;
+const PROJECT_FILE_ZIP_MAX_BYTES = 1024 * 1024 * 1024;
+const PROJECT_FILE_BULK_MAX = 100;
+export function projectFileGroupFor(fileName: string, contentType = ''): ProjectFileGroup {
+  const dot = fileName.lastIndexOf('.');
+  const extension = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : '';
+  if (['md', 'markdown', 'txt', 'doc', 'docx', 'odt', 'rtf', 'pdf'].includes(extension)) return 'documents';
+  if (['mmd', 'mermaid', 'drawio', 'bpmn', 'puml', 'svg'].includes(extension)) return 'flows';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'html', 'htm', 'fig'].includes(extension) || (contentType.startsWith('image/') && !contentType.includes('svg'))) return 'screens';
+  return 'other';
+}
 const RESPONSIBLE_AVATAR_MAX_BYTES = 96 * 1024;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
@@ -405,6 +420,160 @@ export class Service {
     requireThat(deleted.deletedCount === 1, 'Attachment not found', 404);
     await mongoose.connection.db!.collection('taskAttachments.chunks').deleteMany({ files_id: file._id }, { session });
     return { attachmentId, deleted: true };
+  }
+  // ---- Arquivos do projeto: ficam no mesmo bucket GridFS, sem taskId, com grupo e feature opcional ----
+  private projectFileFilter(projectId: string, extra: Record<string, unknown> = {}) {
+    return { 'metadata.projectId': projectId, 'metadata.scope': 'project', ...extra };
+  }
+  private async assertProjectFeature(projectId: string, featureId: string, session?: ClientSession) {
+    requireThat(await Feature.exists({ _id: featureId, projectId }).session(session ?? null), 'Feature not found', 404);
+  }
+  private projectFileDto(file: any) {
+    const name: string = file.filename;
+    const contentType: string = file.metadata?.contentType ?? 'application/octet-stream';
+    return {
+      id: String(file._id),
+      name,
+      contentType,
+      size: file.length as number,
+      createdAt: file.uploadDate,
+      group: (PROJECT_FILE_GROUPS as readonly string[]).includes(file.metadata?.group) ? file.metadata.group as ProjectFileGroup : projectFileGroupFor(name, contentType),
+      featureId: (file.metadata?.featureId as string | undefined) ?? null,
+      uploadedBy: (file.metadata?.uploadedBy as string | undefined) ?? null
+    };
+  }
+  private async projectFileRecord(actor: Actor, projectId: string, fileId: string, write: boolean, session?: ClientSession) {
+    await this.access(actor, projectId, write, false, session);
+    requireThat(/^[a-f0-9]{24}$/i.test(fileId), 'Invalid file ID', 400);
+    const filter = this.projectFileFilter(projectId, { _id: new mongoose.mongo.ObjectId(fileId) });
+    const file = await this.taskAttachmentFiles().findOne(filter, { session });
+    requireThat(file, 'File not found', 404);
+    return { file, filter };
+  }
+  async createProjectFile(actor: Actor, input: { projectId: string; featureId?: string | null; group?: ProjectFileGroup; fileName: string; contentType: string; content: Buffer }) {
+    await this.access(actor, input.projectId, true, false);
+    if (input.featureId) await this.assertProjectFeature(input.projectId, input.featureId);
+    requireThat(Buffer.isBuffer(input.content) && input.content.length <= TASK_ATTACHMENT_MAX_BYTES, 'Invalid file size', 413);
+    const fileName = taskAttachmentFileName(input.fileName);
+    const contentType = input.contentType.trim().toLowerCase().split(';', 1)[0];
+    requireThat(contentType.length <= 255 && /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i.test(contentType), 'Invalid content type', 400);
+    const group = input.group ?? projectFileGroupFor(fileName, contentType);
+    const bucket = this.taskAttachmentBucket();
+    const upload = bucket.openUploadStream(fileName, {
+      metadata: {
+        projectId: input.projectId, scope: 'project', group, originalName: fileName, contentType, uploadedBy: actor.userId,
+        ...(input.featureId ? { featureId: input.featureId } : {})
+      }
+    });
+    try {
+      await pipeline(Readable.from([input.content]), upload);
+      const file = await bucket.find({ _id: upload.id }).next();
+      requireThat(file, 'File could not be stored', 500);
+      return this.projectFileDto(file);
+    } catch (error) {
+      await bucket.delete(upload.id).catch(() => undefined);
+      throw error;
+    }
+  }
+  async listProjectFiles(actor: Actor, projectId: string, query: { featureId?: string; withoutFeature?: boolean; group?: ProjectFileGroup } = {}) {
+    await this.access(actor, projectId, false, false);
+    const extra: Record<string, unknown> = {};
+    if (query.featureId) extra['metadata.featureId'] = query.featureId;
+    else if (query.withoutFeature) extra['metadata.featureId'] = { $exists: false };
+    if (query.group) extra['metadata.group'] = query.group;
+    const files = await this.taskAttachmentBucket().find(this.projectFileFilter(projectId, extra)).sort({ uploadDate: -1, _id: -1 }).toArray();
+    return files.map(file => this.projectFileDto(file));
+  }
+  async listTaskInheritedFiles(actor: Actor, projectId: string, taskId: string) {
+    await this.taskAttachmentTask(actor, projectId, taskId, false);
+    const task = await Task.findOne({ _id: taskId, projectId }).select('featureId').lean();
+    const featureId = (task as { featureId?: string | null } | null)?.featureId ?? null;
+    if (!featureId) return { featureId: null, items: [] as ReturnType<Service['projectFileDto']>[] };
+    return { featureId, items: await this.listProjectFiles(actor, projectId, { featureId }) };
+  }
+  async getProjectFile(actor: Actor, projectId: string, fileId: string) {
+    const { file } = await this.projectFileRecord(actor, projectId, fileId, false);
+    return { file: this.projectFileDto(file), stream: this.taskAttachmentBucket().openDownloadStream(file._id) };
+  }
+  async updateProjectFile(actor: Actor, projectId: string, fileId: string, patch: { fileName?: string; group?: ProjectFileGroup; featureId?: string | null }) {
+    const { file, filter } = await this.projectFileRecord(actor, projectId, fileId, true);
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ''> = {};
+    if (patch.fileName !== undefined) { const name = taskAttachmentFileName(patch.fileName); $set.filename = name; $set['metadata.originalName'] = name; }
+    if (patch.group !== undefined) $set['metadata.group'] = patch.group;
+    if (patch.featureId) { await this.assertProjectFeature(projectId, patch.featureId); $set['metadata.featureId'] = patch.featureId; }
+    else if (patch.featureId === null) $unset['metadata.featureId'] = '';
+    const update: Record<string, unknown> = {};
+    if (Object.keys($set).length) update.$set = $set;
+    if (Object.keys($unset).length) update.$unset = $unset;
+    if (Object.keys(update).length) {
+      const result = await this.taskAttachmentFiles().updateOne(filter, update);
+      requireThat(result.matchedCount === 1, 'File not found', 404);
+    }
+    const fresh = await this.taskAttachmentFiles().findOne(filter);
+    return this.projectFileDto(fresh ?? file);
+  }
+  async updateProjectFiles(actor: Actor, projectId: string, fileIds: string[], patch: { group?: ProjectFileGroup; featureId?: string | null }) {
+    await this.access(actor, projectId, true, false);
+    const ids = [...new Set(fileIds)];
+    requireThat(ids.length > 0 && ids.length <= PROJECT_FILE_BULK_MAX, `Select between 1 and ${PROJECT_FILE_BULK_MAX} files`, 400);
+    requireThat(ids.every(value => /^[a-f0-9]{24}$/i.test(value)), 'Invalid file ID', 400);
+    requireThat(patch.group !== undefined || patch.featureId !== undefined, 'Nothing to update', 400);
+    const objectIds = ids.map(value => new mongoose.mongo.ObjectId(value));
+    const filter = this.projectFileFilter(projectId, { _id: { $in: objectIds } });
+    requireThat(await this.taskAttachmentFiles().countDocuments(filter) === ids.length, 'File not found', 404);
+    const update: Record<string, unknown> = {};
+    if (patch.group !== undefined) update.$set = { 'metadata.group': patch.group };
+    if (patch.featureId) { await this.assertProjectFeature(projectId, patch.featureId); update.$set = { ...(update.$set as object | undefined), 'metadata.featureId': patch.featureId }; }
+    else if (patch.featureId === null) update.$unset = { 'metadata.featureId': '' };
+    await this.taskAttachmentFiles().updateMany(filter, update);
+    const files = await this.taskAttachmentBucket().find(filter).sort({ uploadDate: -1, _id: -1 }).toArray();
+    return files.map(file => this.projectFileDto(file));
+  }
+  async deleteProjectFile(actor: Actor, projectId: string, fileId: string, session?: ClientSession): Promise<{ fileId: string; deleted: true }> {
+    if (!session) return mongoose.connection.transaction(s => this.deleteProjectFile(actor, projectId, fileId, s));
+    const { file, filter } = await this.projectFileRecord(actor, projectId, fileId, true, session);
+    const deleted = await this.taskAttachmentFiles().deleteOne(filter, { session });
+    requireThat(deleted.deletedCount === 1, 'File not found', 404);
+    await mongoose.connection.db!.collection('taskAttachments.chunks').deleteMany({ files_id: file._id }, { session });
+    return { fileId, deleted: true };
+  }
+  /** Prepara um ZIP (sem compressão) com os arquivos pedidos. Toda a validação acontece antes do primeiro byte. */
+  async zipProjectFiles(actor: Actor, projectId: string, query: { ids?: string[]; featureId?: string; group?: ProjectFileGroup; folders?: boolean }) {
+    await this.access(actor, projectId, false, false);
+    const extra: Record<string, unknown> = {};
+    if (query.ids?.length) {
+      requireThat(query.ids.length <= PROJECT_FILE_ZIP_MAX_ENTRIES && query.ids.every(value => /^[a-f0-9]{24}$/i.test(value)), 'Invalid file selection', 400);
+      extra._id = { $in: query.ids.map(value => new mongoose.mongo.ObjectId(value)) };
+    }
+    if (query.featureId) extra['metadata.featureId'] = query.featureId;
+    if (query.group) extra['metadata.group'] = query.group;
+    const files = await this.taskAttachmentBucket().find(this.projectFileFilter(projectId, extra)).sort({ uploadDate: 1, _id: 1 }).toArray();
+    requireThat(files.length > 0, 'No files to download', 404);
+    requireThat(files.length <= PROJECT_FILE_ZIP_MAX_ENTRIES, `Too many files (limit ${PROJECT_FILE_ZIP_MAX_ENTRIES})`, 413);
+    requireThat(files.reduce((sum, file) => sum + file.length, 0) <= PROJECT_FILE_ZIP_MAX_BYTES, 'Selected files exceed the 1 GiB package limit', 413);
+    const folders = query.folders !== false;
+    const bucket = this.taskAttachmentBucket();
+    const used = new Set<string>();
+    const entries = files.map(file => {
+      const dto = this.projectFileDto(file);
+      const folder = folders ? `${PROJECT_FILE_ZIP_FOLDERS[dto.group]}/` : '';
+      const dot = dto.name.lastIndexOf('.');
+      const stem = dot > 0 ? dto.name.slice(0, dot) : dto.name;
+      const extension = dot > 0 ? dto.name.slice(dot) : '';
+      let name = `${folder}${dto.name}`;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = `${folder}${stem}-${n}${extension}`;
+      used.add(name.toLowerCase());
+      return { name, id: file._id, modifiedAt: new Date(file.uploadDate) };
+    });
+    async function* readEntries() {
+      for (const entry of entries) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of bucket.openDownloadStream(entry.id)) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        yield { name: entry.name, data: Buffer.concat(chunks), modifiedAt: entry.modifiedAt };
+      }
+    }
+    return { count: files.length, stream: Readable.from(zipStore(readEntries())) };
   }
   private async uploadTaskAttachmentTool(actor: Actor, a: any) {
     const content = decodeTaskAttachmentBase64(a.contentBase64);

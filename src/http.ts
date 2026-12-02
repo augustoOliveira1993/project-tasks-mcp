@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tools } from './schema.js';
 import { areasForProject } from './area-catalog.js';
-import { authenticate, authenticateAny, trustedLocal, DomainError, Service, TASK_ATTACHMENT_MAX_BYTES, TASK_ATTACHMENT_MCP_REQUEST_BYTES } from './service.js';
+import { authenticate, authenticateAny, trustedLocal, DomainError, Service, TASK_ATTACHMENT_MAX_BYTES, TASK_ATTACHMENT_MCP_REQUEST_BYTES, PROJECT_FILE_GROUPS } from './service.js';
 import { env } from './env.js';
 import { logger } from './logger.js';
 import { z, ZodError } from 'zod';
@@ -243,6 +243,78 @@ export function createApp(service: Service, origins: string[]) {
     await service.deleteTaskAttachment(res.locals.attachmentActor, projectId, taskId, attachmentId);
     res.status(204).end();
   });
+  // ---- Biblioteca de arquivos do projeto (grupos, vínculo com feature, download em lote) ----
+  const filesPath = '/admin/projects/:projectId/files';
+  const fileGroup = z.enum(PROJECT_FILE_GROUPS);
+  const projectParam = z.object({ projectId: z.uuid() });
+  const fileParams = z.object({ projectId: z.uuid(), fileId: z.string() });
+  const queryFlag = z.enum(['1', 'true', '0', 'false']).transform(value => value === '1' || value === 'true');
+  const sendAttachment = (res: express.Response, name: string, size: number | undefined, contentType: string) => {
+    const fallbackName = name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+    const encodedName = encodeURIComponent(name).replace(/[!'()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Type': contentType,
+      ...(size === undefined ? {} : { 'Content-Length': String(size) }),
+      'Content-Disposition': `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`
+    });
+  };
+  app.post(filesPath, authenticateAttachmentUser, express.raw({ type: () => true, limit: TASK_ATTACHMENT_MAX_BYTES }), async (req, res) => {
+    const { projectId } = projectParam.parse(req.params);
+    const query = z.object({ filename: z.string().min(1).max(1024), group: fileGroup.optional(), featureId: z.uuid().optional() }).parse(req.query);
+    if (!Buffer.isBuffer(req.body)) throw new DomainError('File contents are required', 400);
+    const file = await service.createProjectFile(res.locals.attachmentActor, {
+      projectId, featureId: query.featureId, group: query.group, fileName: query.filename,
+      contentType: req.get('content-type') ?? 'application/octet-stream', content: req.body
+    });
+    res.set('Cache-Control', 'no-store').status(201).json({ file });
+  });
+  app.get(filesPath, authenticateAttachmentUser, async (req, res) => {
+    const { projectId } = projectParam.parse(req.params);
+    const query = z.object({ featureId: z.uuid().optional(), withoutFeature: queryFlag.optional(), group: fileGroup.optional() }).parse(req.query);
+    const items = await service.listProjectFiles(res.locals.attachmentActor, projectId, query);
+    res.set('Cache-Control', 'no-store').json({ items });
+  });
+  app.patch(filesPath, authenticateAttachmentUser, express.json({ limit: '16kb' }), async (req, res) => {
+    const { projectId } = projectParam.parse(req.params);
+    const body = z.object({ ids: z.array(z.string()).min(1).max(100), group: fileGroup.optional(), featureId: z.uuid().nullable().optional() }).strict().parse(req.body);
+    const items = await service.updateProjectFiles(res.locals.attachmentActor, projectId, body.ids, { group: body.group, featureId: body.featureId });
+    res.set('Cache-Control', 'no-store').json({ items });
+  });
+  app.get(`${filesPath}/zip`, authenticateAttachmentUser, async (req, res) => {
+    const { projectId } = projectParam.parse(req.params);
+    const query = z.object({ ids: z.string().max(20000).optional(), featureId: z.uuid().optional(), group: fileGroup.optional(), folders: queryFlag.optional(), name: z.string().max(120).optional() }).parse(req.query);
+    const { stream } = await service.zipProjectFiles(res.locals.attachmentActor, projectId, {
+      ids: query.ids ? query.ids.split(',').filter(Boolean) : undefined, featureId: query.featureId, group: query.group, folders: query.folders
+    });
+    const base = (query.name ?? 'arquivos').replace(/[\\/:*?"<>|\r\n\0]/g, '_').trim() || 'arquivos';
+    sendAttachment(res, `${base}.zip`, undefined, 'application/zip');
+    stream.once('error', error => { if (res.headersSent) res.destroy(error); else res.status(500).end(); });
+    stream.pipe(res);
+  });
+  app.get(`${filesPath}/:fileId`, authenticateAttachmentUser, async (req, res, next) => {
+    const { projectId, fileId } = fileParams.parse(req.params);
+    const { file, stream } = await service.getProjectFile(res.locals.attachmentActor, projectId, fileId);
+    sendAttachment(res, file.name, file.size, 'application/octet-stream');
+    stream.once('error', error => { if (res.headersSent) res.destroy(error); else next(error); });
+    stream.pipe(res);
+  });
+  app.patch(`${filesPath}/:fileId`, authenticateAttachmentUser, express.json({ limit: '4kb' }), async (req, res) => {
+    const { projectId, fileId } = fileParams.parse(req.params);
+    const body = z.object({ fileName: z.string().min(1).max(1024).optional(), group: fileGroup.optional(), featureId: z.uuid().nullable().optional() }).strict().parse(req.body);
+    const file = await service.updateProjectFile(res.locals.attachmentActor, projectId, fileId, body);
+    res.set('Cache-Control', 'no-store').json({ file });
+  });
+  app.delete(`${filesPath}/:fileId`, authenticateAttachmentUser, async (req, res) => {
+    const { projectId, fileId } = fileParams.parse(req.params);
+    await service.deleteProjectFile(res.locals.attachmentActor, projectId, fileId);
+    res.status(204).end();
+  });
+  app.get(`${attachmentsPath}-inherited`, authenticateAttachmentUser, async (req, res) => {
+    const { projectId, taskId } = z.object({ projectId: z.uuid(), taskId: z.uuid() }).parse(req.params);
+    res.set('Cache-Control', 'no-store').json(await service.listTaskInheritedFiles(res.locals.attachmentActor, projectId, taskId));
+  });
   app.use('/mcp', express.json({ limit: TASK_ATTACHMENT_MCP_REQUEST_BYTES }));
   app.use(express.json({ limit: '1mb' }));
   app.get('/health', async (_req, res) => {
@@ -273,7 +345,7 @@ export function createApp(service: Service, origins: string[]) {
     if (existsSync(index)) { res.sendFile(index); return; }
     res.type('html').send(adminPage);
   };
-  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/settings', '/help'], sendAdminApp);
+  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/files', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/settings', '/help'], sendAdminApp);
   app.post('/admin/tasks/search', async (req, res, next) => {
     try {
       const actor = await authenticate(token(req.headers.authorization), 'human');

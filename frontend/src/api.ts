@@ -172,6 +172,86 @@ export async function deleteTaskAttachment(token: string, projectId: string, tas
   if (!response.ok) throw attachmentRequestError(await response.text(), response.status);
 }
 
+// ---- Biblioteca de arquivos do projeto (grupos, vínculo com feature, download em lote) ----
+export type ProjectFileGroup = 'documents' | 'flows' | 'screens' | 'other';
+export type ProjectFile = { id: string; name: string; contentType: string; size: number; createdAt: string; group: ProjectFileGroup; featureId: string | null; uploadedBy: string | null };
+export type ProjectFileFilter = { featureId?: string; withoutFeature?: boolean; group?: ProjectFileGroup };
+
+function projectFilesPath(projectId: string) {
+  return `/admin/projects/${encodeURIComponent(projectId)}/files`;
+}
+
+export async function listProjectFiles(token: string, projectId: string, filter: ProjectFileFilter = {}): Promise<ProjectFile[]> {
+  const params = new URLSearchParams();
+  if (filter.featureId) params.set('featureId', filter.featureId);
+  else if (filter.withoutFeature) params.set('withoutFeature', 'true');
+  if (filter.group) params.set('group', filter.group);
+  const suffix = params.toString();
+  return (await request<{ items: ProjectFile[] }>(token, projectFilesPath(projectId) + (suffix ? `?${suffix}` : ''))).items;
+}
+
+export async function listTaskInheritedFiles(token: string, projectId: string, taskId: string): Promise<{ featureId: string | null; items: ProjectFile[] }> {
+  return request(token, `${taskAttachmentPath(projectId, taskId)}-inherited`);
+}
+
+export function uploadProjectFile(
+  token: string,
+  projectId: string,
+  file: File,
+  options: { group?: ProjectFileGroup; featureId?: string | null; onProgress?: (progress: number | null) => void } = {}
+): Promise<ProjectFile> {
+  if (file.size > MAX_TASK_ATTACHMENT_BYTES) return Promise.reject(new ApiRequestError('O arquivo deve ter no máximo 25 MiB.', 413));
+  const query = new URLSearchParams({ filename: file.name });
+  if (options.group) query.set('group', options.group);
+  if (options.featureId) query.set('featureId', options.featureId);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', apiPrefix + projectFilesPath(projectId) + '?' + query.toString());
+    xhr.setRequestHeader('authorization', 'Bearer ' + token);
+    xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = event => options.onProgress?.(event.lengthComputable && event.total > 0 ? Math.round(event.loaded / event.total * 100) : null);
+    xhr.onerror = () => reject(new ApiRequestError('Falha de rede ao enviar o arquivo.', 0));
+    xhr.onabort = () => reject(new ApiRequestError('O envio do arquivo foi cancelado.', 0));
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) { reject(attachmentRequestError(xhr.responseText, xhr.status)); return; }
+      try { resolve((JSON.parse(xhr.responseText) as { file: ProjectFile }).file); }
+      catch { reject(new ApiRequestError('A resposta do servidor não contém os dados do arquivo.', xhr.status)); }
+    };
+    xhr.send(file);
+  });
+}
+
+export async function downloadProjectFile(token: string, projectId: string, fileId: string): Promise<Blob> {
+  const response = await fetch(`${apiPrefix}${projectFilesPath(projectId)}/${encodeURIComponent(fileId)}`, { headers: { authorization: 'Bearer ' + token } });
+  if (!response.ok) throw attachmentRequestError(await response.text(), response.status);
+  return response.blob();
+}
+
+export async function downloadProjectFilesZip(token: string, projectId: string, options: { ids?: string[]; featureId?: string; group?: ProjectFileGroup; folders?: boolean; name?: string } = {}): Promise<Blob> {
+  const params = new URLSearchParams();
+  if (options.ids?.length) params.set('ids', options.ids.join(','));
+  if (options.featureId) params.set('featureId', options.featureId);
+  if (options.group) params.set('group', options.group);
+  if (options.folders === false) params.set('folders', '0');
+  if (options.name) params.set('name', options.name);
+  const response = await fetch(`${apiPrefix}${projectFilesPath(projectId)}/zip?${params.toString()}`, { headers: { authorization: 'Bearer ' + token } });
+  if (!response.ok) throw attachmentRequestError(await response.text(), response.status);
+  return response.blob();
+}
+
+export async function updateProjectFile(token: string, projectId: string, fileId: string, patch: { fileName?: string; group?: ProjectFileGroup; featureId?: string | null }): Promise<ProjectFile> {
+  return (await request<{ file: ProjectFile }>(token, `${projectFilesPath(projectId)}/${encodeURIComponent(fileId)}`, { method: 'PATCH', body: patch })).file;
+}
+
+export async function updateProjectFiles(token: string, projectId: string, ids: string[], patch: { group?: ProjectFileGroup; featureId?: string | null }): Promise<ProjectFile[]> {
+  return (await request<{ items: ProjectFile[] }>(token, projectFilesPath(projectId), { method: 'PATCH', body: { ids, ...patch } })).items;
+}
+
+export async function deleteProjectFile(token: string, projectId: string, fileId: string): Promise<void> {
+  const response = await fetch(`${apiPrefix}${projectFilesPath(projectId)}/${encodeURIComponent(fileId)}`, { method: 'DELETE', headers: { authorization: 'Bearer ' + token } });
+  if (!response.ok) throw attachmentRequestError(await response.text(), response.status);
+}
+
 export function query<T>(token: string, tool: string, args: Record<string, unknown>): Promise<T> {
   return request<T>(token, '/admin/query', { body: { tool, arguments: args } });
 }

@@ -1,0 +1,259 @@
+<title>Anexos do Projeto</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: coluna única de leitura; fluxo no topo, demo interativa do painel no meio, contrato técnico no fim. */
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --fg:#1b2433; --muted:#5b6678; --line:#d9dfe8;
+  --accent:#2f5fd0; --accent-soft:#e6edfb; --ok:#1f7a4d; --ok-soft:#e2f4ea; --warn:#9a5b00; --warn-soft:#fdf0d8;
+  --g-doc:#2f5fd0; --g-flow:#7a4fc7; --g-screen:#0f7f86; --g-other:#6b7384;
+  --font-d:'Space Grotesk',system-ui,sans-serif; --font-b:'Inter',system-ui,sans-serif; --mono:ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f141c; --surface:#171e29; --fg:#e6ebf3; --muted:#9aa5b8; --line:#2a3445;
+  --accent:#7ea2f5; --accent-soft:#1d2b4a; --ok:#59c98f; --ok-soft:#173326; --warn:#f0b955; --warn-soft:#3a2d12;
+  --g-doc:#7ea2f5; --g-flow:#b597f0; --g-screen:#4fc6cd; --g-other:#9aa5b8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141c; --surface:#171e29; --fg:#e6ebf3; --muted:#9aa5b8; --line:#2a3445;
+  --accent:#7ea2f5; --accent-soft:#1d2b4a; --ok:#59c98f; --ok-soft:#173326; --warn:#f0b955; --warn-soft:#3a2d12;
+  --g-doc:#7ea2f5; --g-flow:#b597f0; --g-screen:#4fc6cd; --g-other:#9aa5b8; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:15px;line-height:1.55;
+  padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:920px;margin:0 auto;display:grid;gap:40px}
+h1,h2,h3{font-family:var(--font-d);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2rem}
+h2{font-size:1.35rem;margin-bottom:6px}
+h3{font-size:1rem}
+p{margin:0;max-width:68ch}
+.lead{color:var(--muted);margin-top:8px}
+.tag{display:inline-block;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:2px 8px;border-radius:4px;background:var(--warn-soft);color:var(--warn)}
+section{display:grid;gap:14px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
+.scroll{overflow-x:auto}
+pre.mermaid{margin:0;padding:16px;text-align:center}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.cols>*{min-width:0}
+.card{padding:14px 16px;display:grid;gap:6px}
+.card small{color:var(--muted)}
+.now{border-left:3px solid var(--ok)}
+.next{border-left:3px solid var(--accent)}
+/* demo */
+.demo-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.drop{margin:14px 16px 0;padding:14px;border:1.5px dashed var(--line);border-radius:8px;color:var(--muted);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--fg)}
+button,select{font:inherit;color:inherit}
+button{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.primary{color:#0f141c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.primary{color:#0f141c}}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
+.filters button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.groups{padding:12px 16px 16px;display:grid;gap:10px}
+details.group{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+details.group>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;padding:10px 12px;font-weight:600}
+details.group>summary::-webkit-details-marker{display:none}
+details.group>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.group[open]>summary::before{transform:rotate(45deg)}
+.dot{width:10px;height:10px;border-radius:50%}
+.count{margin-left:auto;font-weight:400;color:var(--muted);font-size:.85rem}
+.file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 12px;border-top:1px solid var(--line)}
+.file .name{font-family:var(--mono);font-size:.86rem;overflow-wrap:anywhere}
+.file .meta{color:var(--muted);font-size:.8rem}
+.chip{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.feat{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.empty{padding:12px;color:var(--muted)}
+.feat-view{padding:0 16px 16px;display:grid;gap:10px}
+.feat-box{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:6px}
+.feat-box h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.feat-box ul{margin:0;padding-left:18px}
+code{font-family:var(--mono);font-size:.85em;background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+.note{color:var(--muted);font-size:.88rem}
+</style>
+
+<main>
+  <header>
+    <span class="tag">Proposta</span>
+    <h1 style="margin-top:10px">Anexos do projeto, agrupados e expansíveis para feature</h1>
+    <p class="lead">Hoje o anexo pertence a uma tarefa. Esta proposta sobe o arquivo para o projeto, classifica em grupos (Markdown, fluxos, telas, outros) e permite vincular a uma feature sem reenviar o arquivo.</p>
+  </header>
+
+  <section>
+    <h2>Fluxo proposto</h2>
+    <div class="panel scroll">
+<pre class="mermaid">
+flowchart LR
+  A[Usuário seleciona ou arrasta arquivo] --> B{Valida nome, tipo e tamanho até 25 MiB}
+  B -- inválido --> X[Erro por arquivo, lista segue]
+  B -- ok --> C[Classifica por extensão e content-type]
+  C --> D[Grupo sugerido: Documentos, Fluxos, Telas, Outros]
+  D --> E[Usuário confirma ou troca o grupo]
+  E --> F[(GridFS: escopo projeto)]
+  F --> G{Vincular a feature?}
+  G -- não --> H[Fica no projeto]
+  G -- sim --> I[featureId gravado em metadata]
+  I --> J[Aparece na feature e entra no contexto das tarefas dela]
+  H --> K[Evento no histórico do projeto]
+  J --> K
+</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Painel de anexos (demo interativa)</h2>
+    <p class="note">Exemplo com dados fictícios. Arraste um arquivo real sobre a área tracejada para ver a classificação automática; nada é enviado.</p>
+    <div class="panel" id="demo">
+      <div class="demo-head">
+        <strong>Projeto: Portal de Contratos</strong>
+        <div class="acts">
+          <label for="scope" class="note">Visão</label>
+          <select id="scope"><option value="project">Projeto (todos os arquivos)</option></select>
+        </div>
+      </div>
+      <div class="drop" id="drop"><span>Solte arquivos aqui ou escolha do computador</span><button class="primary" id="pick" type="button">Selecionar arquivos</button><input id="file" type="file" multiple hidden></div>
+      <div class="filters" id="filters" role="group" aria-label="Filtrar por grupo"></div>
+      <div class="groups" id="groups"></div>
+      <div class="feat-view" id="featview" hidden></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Como o arquivo é classificado</h2>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>Grupo</th><th>Extensões</th><th>Uso típico</th><th>Prévia já existente</th></tr></thead>
+        <tbody>
+          <tr><td>Documentos</td><td><code>.md</code> <code>.txt</code> <code>.docx</code> <code>.pdf</code></td><td>spec, plano, regras de negócio</td><td>texto, DOCX, PDF</td></tr>
+          <tr><td>Fluxos</td><td><code>.mmd</code> <code>.drawio</code> <code>.svg</code> <code>.bpmn</code></td><td>fluxo de processo, sequência, ER</td><td>SVG isolado</td></tr>
+          <tr><td>Telas</td><td><code>.png</code> <code>.jpg</code> <code>.webp</code> <code>.html</code></td><td>protótipo, print, mockup</td><td>imagem, HTML isolado</td></tr>
+          <tr><td>Outros</td><td><code>.xlsx</code> <code>.csv</code> <code>.json</code> e o resto</td><td>massa de dados, contratos de API</td><td>planilha, texto</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">A sugestão é só um padrão. O usuário troca o grupo antes de confirmar e depois pelo menu do arquivo.</p>
+  </section>
+
+  <section>
+    <h2>Expandir para feature</h2>
+    <div class="cols">
+      <div class="panel card"><h3>Vincular</h3><p>Arquivo continua único. Só muda <code>metadata.featureId</code>. Sem cópia, sem novo upload.</p></div>
+      <div class="panel card"><h3>Promover Markdown</h3><p>Um <code>.md</code> pode virar documento da feature (<code>spec.md</code>, <code>plan.md</code>, <code>tasks.md</code>) via <code>save_markdown</code>, com revisões.</p></div>
+      <div class="panel card"><h3>Herança para tarefas</h3><p><code>get_task_context</code> da tarefa lista os anexos da feature dela, pelo nome, para o agente baixar só o que precisa.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hoje e proposto</h2>
+    <div class="cols">
+      <div class="panel card now">
+        <h3>Já existe no código</h3>
+        <ul style="margin:0;padding-left:18px">
+          <li>GridFS <code>taskAttachments</code>, limite 25 MiB</li>
+          <li>REST: <code>/admin/projects/:projectId/tasks/:taskId/attachments</code> (POST, GET, PATCH, DELETE)</li>
+          <li>MCP: <code>upload</code>, <code>list</code>, <code>download</code>, <code>rename</code>, <code>delete_task_attachment</code></li>
+          <li>Prévia isolada de imagem, PDF, planilha, texto, DOCX, HTML, SVG</li>
+          <li><code>featureId</code> já existe em tarefas e documentos Markdown</li>
+        </ul>
+      </div>
+      <div class="panel card next">
+        <h3>A construir</h3>
+        <ul style="margin:0;padding-left:18px">
+          <li>Metadados novos: <code>group</code>, <code>featureId</code> (anexo sem <code>taskId</code> obrigatório)</li>
+          <li>REST: <code>/admin/projects/:projectId/attachments</code> e <code>PATCH</code> para trocar grupo e feature</li>
+          <li>MCP: <code>upload_project_attachment</code>, <code>list_project_attachments</code> com filtros <code>group</code> e <code>featureId</code>, <code>link_attachment_feature</code></li>
+          <li>Painel no frontend reutilizando <code>TaskAttachmentsPanel</code> e a prévia atual</li>
+          <li>Evento de histórico para upload, troca de grupo e vínculo</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">Regras mantidas: acesso de escrita para enviar, leitura para listar, <code>operationId</code> UUID novo em cada mutação, nome sem caminho, tamanho máximo de 25 MiB. Anexos de tarefa existentes seguem como estão (migração opcional: grupo calculado pela extensão).</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+(function(){
+  var GROUPS=[{id:'doc',label:'Documentos',color:'var(--g-doc)'},{id:'flow',label:'Fluxos',color:'var(--g-flow)'},{id:'screen',label:'Telas',color:'var(--g-screen)'},{id:'other',label:'Outros',color:'var(--g-other)'}];
+  var FEATURES=['Assinatura digital','Painel de vencimentos','Importação de contratos'];
+  var files=[
+    {n:'regras-de-negocio.md',s:'12 KB',g:'doc',f:null},
+    {n:'spec-assinatura.md',s:'8 KB',g:'doc',f:'Assinatura digital'},
+    {n:'fluxo-aprovacao.mmd',s:'3 KB',g:'flow',f:'Assinatura digital'},
+    {n:'sequencia-importacao.svg',s:'41 KB',g:'flow',f:null},
+    {n:'tela-lista-contratos.png',s:'380 KB',g:'screen',f:'Painel de vencimentos'},
+    {n:'mockup-detalhe.html',s:'22 KB',g:'screen',f:null},
+    {n:'massa-de-teste.xlsx',s:'96 KB',g:'other',f:null}
+  ];
+  var filter='all', scope='project', open={doc:true,flow:true,screen:true,other:false};
+  var $=function(id){return document.getElementById(id)};
+  function classify(name){
+    var e=(name.split('.').pop()||'').toLowerCase();
+    if(['md','txt','docx','pdf'].indexOf(e)>-1)return 'doc';
+    if(['mmd','drawio','svg','bpmn'].indexOf(e)>-1)return 'flow';
+    if(['png','jpg','jpeg','webp','html'].indexOf(e)>-1)return 'screen';
+    return 'other';
+  }
+  function size(b){return b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+  function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
+  function render(){
+    var sc=$('scope');
+    sc.innerHTML='<option value="project">Projeto (todos os arquivos)</option>'+FEATURES.map(function(f){return '<option value="'+esc(f)+'">Feature: '+esc(f)+'</option>'}).join('');
+    sc.value=scope;
+    var fl=$('filters');
+    fl.innerHTML=[{id:'all',label:'Todos'}].concat(GROUPS).map(function(g){
+      return '<button type="button" data-f="'+g.id+'" aria-pressed="'+(filter===g.id)+'">'+g.label+'</button>'}).join('');
+    var visible=files.filter(function(x){return scope==='project'||x.f===scope});
+    var box=$('groups');
+    box.innerHTML=GROUPS.filter(function(g){return filter==='all'||filter===g.id}).map(function(g){
+      var items=visible.filter(function(x){return x.g===g.id});
+      var rows=items.length?items.map(function(x){
+        var i=files.indexOf(x);
+        return '<div class="file"><div><div class="name">'+esc(x.n)+'</div><div class="meta">'+x.s+' · '+(x.f?'<span class="chip feat">Feature: '+esc(x.f)+'</span>':'<span class="chip">Só no projeto</span>')+'</div></div>'+
+        '<div class="acts"><select data-i="'+i+'" data-k="f" aria-label="Vincular '+esc(x.n)+' a feature"><option value="">Sem feature</option>'+FEATURES.map(function(f){return '<option'+(x.f===f?' selected':'')+'>'+esc(f)+'</option>'}).join('')+'</select>'+
+        '<select data-i="'+i+'" data-k="g" aria-label="Grupo de '+esc(x.n)+'">'+GROUPS.map(function(gg){return '<option value="'+gg.id+'"'+(x.g===gg.id?' selected':'')+'>'+gg.label+'</option>'}).join('')+'</select></div></div>';
+      }).join(''):'<div class="empty">Nenhum arquivo neste grupo.</div>';
+      return '<details class="group" data-g="'+g.id+'"'+(open[g.id]?' open':'')+'><summary><span class="dot" style="background:'+g.color+'"></span>'+g.label+'<span class="count">'+items.length+' arquivo'+(items.length===1?'':'s')+'</span></summary>'+rows+'</details>';
+    }).join('');
+    var fv=$('featview');
+    if(scope==='project'){fv.hidden=true;fv.innerHTML='';return}
+    var inF=visible,md=inF.filter(function(x){return x.g==='doc'&&/\.md$/i.test(x.n)});
+    fv.hidden=false;
+    fv.innerHTML='<div class="feat-box"><h3>Feature: '+esc(scope)+' <span class="chip feat">'+inF.length+' anexo'+(inF.length===1?'':'s')+'</span></h3>'+
+      '<p class="note">Estes arquivos entram no contexto das tarefas desta feature.</p>'+
+      (md.length?'<p class="note">Markdown pronto para promover a documento da feature:</p><ul>'+md.map(function(x){return '<li><code>'+esc(x.n)+'</code> → <code>save_markdown</code></li>'}).join('')+'</ul>':'<p class="note">Nenhum <code>.md</code> vinculado ainda.</p>')+'</div>';
+  }
+  function add(list){
+    Array.prototype.forEach.call(list,function(f){
+      if(f.size>25*1048576)return;
+      files.unshift({n:f.name,s:size(f.size),g:classify(f.name),f:scope==='project'?null:scope});
+    });
+    render();
+  }
+  $('scope').addEventListener('change',function(e){scope=e.target.value;render()});
+  $('filters').addEventListener('click',function(e){var b=e.target.closest('button');if(b){filter=b.dataset.f;render()}});
+  $('groups').addEventListener('change',function(e){
+    var t=e.target,i=t.dataset.i;if(i==null)return;
+    if(t.dataset.k==='f')files[i].f=t.value||null;else files[i].g=t.value;
+    render();
+  });
+  $('groups').addEventListener('toggle',function(e){var d=e.target;if(d.dataset&&d.dataset.g)open[d.dataset.g]=d.open},true);
+  $('pick').addEventListener('click',function(){$('file').click()});
+  $('file').addEventListener('change',function(e){add(e.target.files);e.target.value=''});
+  var drop=$('drop');
+  ['dragenter','dragover'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.remove('over')})});
+  drop.addEventListener('drop',function(e){add(e.dataTransfer.files)});
+  render();
+  try{
+    var dark=document.documentElement.getAttribute('data-theme')==='dark'||(!document.documentElement.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches);
+    mermaid.initialize({startOnLoad:true,theme:dark?'dark':'default',flowchart:{htmlLabels:true}});
+  }catch(e){}
+})();
+</script>
