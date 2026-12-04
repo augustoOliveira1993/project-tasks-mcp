@@ -354,7 +354,7 @@ export async function importProject(input: unknown, ownerKey: string, owner: str
   }
   const adjustments: Array<{ collection: string; id: string; status: string }> = [];
   for (const name of ['tasks', 'executions']) for (const record of candidates.get(name) ?? []) if (record.status === 'em_execucao') {
-    adjustments.push({ collection: name, id: record._id, status: record.status }); record.status = 'bloqueada';
+    adjustments.push({ collection: name, id: record._id, status: record.status }); record.status = name === 'tasks' ? 'pendente' : 'expired';
     if (name === 'executions') record.endedAt = bundle.exportedAt;
   }
   for (const job of candidates.get('automationJobs') ?? []) {

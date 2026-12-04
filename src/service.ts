@@ -90,7 +90,7 @@ function decodeResponsibleAvatar(contentType: string, value: string) {
   requireThat(isPng || isJpeg || isWebp, 'Avatar content does not match a supported image type', 400);
   return content;
 }
-function redactActivityDetail(value: string) {
+export function redactActivityDetail(value: string) {
   return value
     .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi, '[DADO SENSÍVEL OCULTO]')
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]+@/gi, '$1[DADO SENSÍVEL OCULTO]@')
@@ -1023,18 +1023,18 @@ export class Service {
     const leaseActive = !!task.leaseUntil && task.leaseUntil > now;
     const reason = redactActivityDetail(String(a.reason)).slice(0, 500);
     const saveTask = async () => { task.version! += 1; await task.save({ session: s }); };
-    const releaseToBlocked = async () => {
-      await Execution.updateMany({ projectId: a.projectId, taskId: task._id, status: 'em_execucao' }, { $set: { status: 'bloqueada', endedAt: now }, $push: { impediments: reason } }, { session: s });
+    const releaseToPending = async () => {
+      await Execution.updateMany({ projectId: a.projectId, taskId: task._id, status: 'em_execucao' }, { $set: { status: 'expired', endedAt: now }, $push: { impediments: reason } }, { session: s });
       await AutomationJob.updateMany({ projectId: a.projectId, taskId: task._id, status: { $in: activeStatuses } }, { $set: { status: 'failed', authorizationValid: false, error: reason }, $inc: { version: 1 } }, { session: s });
-      task.status = 'bloqueada'; task.leaseUntil = undefined;
+      task.status = 'pendente'; task.leaseUntil = undefined;
       await saveTask();
-      return { action: 'blocked', executionId: oldExecutionId, nextAction: 'The task remains blocked; return it to pending only after an explicit request.' };
+      return { action: 'released', executionId: null, nextAction: 'The task is pending again; claim it for a fresh execution. Tasks are only blocked by a person.' };
     };
-    if (job && !job.authorizationValid) return { ...(await releaseToBlocked()), oldExecutionId };
+    if (job && !job.authorizationValid) return { ...(await releaseToPending()), oldExecutionId };
 
     if (execution) {
       const runnerMissing = !!execution.managedJobId && !job;
-      if ((!leaseActive || runnerMissing) && !job) return { ...(await releaseToBlocked()), oldExecutionId };
+      if ((!leaseActive || runnerMissing) && !job) return { ...(await releaseToPending()), oldExecutionId };
       let canonicalId = String(execution._id);
       let action: string = 'resumed';
       if (!idSchema.safeParse(canonicalId).success) {
@@ -1066,7 +1066,7 @@ export class Service {
       if (job) await AutomationJob.updateOne({ _id: job._id, runnerId: job.runnerId, credentialId: job.credentialId }, { $set: { executionId }, $inc: { version: 1 } }, { session: s });
       return { action: 'reattached', oldExecutionId, executionId, nextAction: 'Continue the existing authorized execution using the returned executionId.' };
     }
-    return { ...(await releaseToBlocked()), oldExecutionId };
+    return { ...(await releaseToPending()), oldExecutionId };
   }
   async call(actor: Actor, name: string, input: unknown): Promise<any> {
     const conversationTools = new Set(['create_conversation', 'open_task_conversation', 'update_conversation_title', 'link_conversation_task', 'delete_conversation', 'send_conversation_message', 'send_collaboration_message', 'mark_conversation_read', 'list_conversation_types', 'get_conversation_type', 'create_conversation_type', 'update_conversation_type', 'duplicate_conversation_type', 'archive_conversation_type', 'set_conversation_type']);
@@ -2369,9 +2369,9 @@ export class Service {
   async expire() {
     const expired = await Task.find({ status: 'em_execucao', leaseUntil: { $lte: new Date() } }).select('_id').limit(100).lean();
     for (const row of expired) await mongoose.connection.transaction(async s => {
-      const t = await Task.findOneAndUpdate({ _id: row._id, status: 'em_execucao', leaseUntil: { $lte: new Date() } }, { $set: { status: 'bloqueada' }, $unset: { leaseUntil: 1 }, $inc: { version: 1 } }, { returnDocument: 'after', session: s });
+      const t = await Task.findOneAndUpdate({ _id: row._id, status: 'em_execucao', leaseUntil: { $lte: new Date() } }, { $set: { status: 'pendente' }, $unset: { leaseUntil: 1 }, $inc: { version: 1 } }, { returnDocument: 'after', session: s });
       if (!t) return;
-      await Execution.updateOne({ _id: t.executionId }, { $set: { status: 'bloqueada', endedAt: new Date() }, $push: { impediments: 'Execution lease expired; task blocked pending an explicit human decision' } }, { session: s });
+      await Execution.updateOne({ _id: t.executionId }, { $set: { status: 'expired', endedAt: new Date() }, $push: { impediments: 'Execution lease expired; task returned to pending (only a person can block a task)' } }, { session: s });
       await this.event(s, { id: 'system', userId: 'system', scope: 'system', systemAdmin: false }, 'expired', t.projectId!, t._id!, { executionId: t.executionId, taskStatus: t.status });
     });
   }

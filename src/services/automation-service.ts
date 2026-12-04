@@ -328,9 +328,9 @@ export class Automation {
         ensure(a.outcome !== 'completed' || task?.status === 'em_revisao' || task?.status === 'concluida' || job.mode === 'consultation', 'Submit task before completing work');
         job.status = a.outcome; job.error = a.error;
         if (task?.status === 'em_execucao' && task.executionId === job.executionId) {
-          const reason = a.error ?? (a.outcome === 'blocked' ? 'Runner requested a block' : 'Runner ended without submitting; human decision required before returning to pending');
-          task.status = 'bloqueada'; task.leaseUntil = undefined; task.version!++; await task.save({ session: s });
-          await Execution.updateOne({ _id: job.executionId }, { $set: { status: 'bloqueada', endedAt: new Date() }, $push: { impediments: reason } }, { session: s });
+          const reason = a.error ?? (a.outcome === 'blocked' ? 'Runner reported an impediment' : 'Runner ended without submitting');
+          task.status = 'pendente'; task.leaseUntil = undefined; task.version!++; await task.save({ session: s });
+          await Execution.updateOne({ _id: job.executionId }, { $set: { status: 'expired', endedAt: new Date() }, $push: { impediments: reason } }, { session: s });
         }
       }
       job.version!++; await job.save({ session: s });
@@ -345,9 +345,9 @@ export class Automation {
       try { await session.withTransaction(async () => {
         const job = await AutomationJob.findOne({ _id: row._id, status: { $in: active } }).session(session);
         if (!job || job.reservationUntil! > new Date() && job.startedAt! > new Date(Date.now() - 30 * 60000)) return;
-        job.status = 'failed'; job.authorizationValid = false; job.error = 'Runner reservation/budget expired; task blocked for explicit human decision'; job.version!++; await job.save({ session });
+        job.status = 'failed'; job.authorizationValid = false; job.error = 'Runner reservation/budget expired; task returned to pending'; job.version!++; await job.save({ session });
         const task = job.executionId ? await Task.findOne({ _id: job.taskId, executionId: job.executionId, status: 'em_execucao' }).session(session) : null;
-        if (task) { task.status = 'bloqueada'; task.leaseUntil = undefined; task.version!++; await task.save({ session }); await Execution.updateOne({ _id: job.executionId }, { $set: { status: 'bloqueada', endedAt: new Date() }, $push: { impediments: job.error } }, { session }); }
+        if (task) { task.status = 'pendente'; task.leaseUntil = undefined; task.version!++; await task.save({ session }); await Execution.updateOne({ _id: job.executionId }, { $set: { status: 'expired', endedAt: new Date() }, $push: { impediments: job.error } }, { session }); }
         await this.service.event(session, { id: 'system', userId: 'system', scope: 'system', systemAdmin: false }, 'automation_expired', job.projectId!, job._id!, { taskId: job.taskId });
       }); } finally { await session.endSession(); }
     }

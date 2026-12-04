@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { Activity, BarChart3, Check, CheckSquare, ChevronDown, Circle, CircleHelp, Copy, Folder, FolderKanban, FolderOpen, GitBranch, Layers, LogOut, MessageSquareText, Settings2, Users } from 'lucide-react';
+import { Activity, BarChart3, Check, CheckSquare, ChevronDown, Circle, CircleHelp, Copy, Folder, FolderKanban, FolderOpen, GitBranch, Layers, LogOut, MessageSquareText, ScrollText, Settings2, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/Logo';
@@ -14,6 +14,7 @@ type AppSidebarProps = {
   projectName?: string;
   projectVisibility?: string;
   projectCount: number;
+  systemAdmin?: boolean;
   taskCount: number;
   unreadConversationCount: number;
   projectPickerOpen: boolean;
@@ -59,7 +60,7 @@ function isRouteActive(activeRoute: AppRoute, route: AppRoute): boolean {
   return activeRoute === route;
 }
 
-export function AppSidebar({ activeRoute, activeProjectId, projectName, projectVisibility, projectCount, taskCount, unreadConversationCount, projectPickerOpen, copiedProjectId, onOpenProjectPicker, onCopyProjectId, onSignOut, hrefForRoute, onNavigate }: AppSidebarProps) {
+export function AppSidebar({ activeRoute, activeProjectId, projectName, projectVisibility, projectCount, systemAdmin = false, taskCount, unreadConversationCount, projectPickerOpen, copiedProjectId, onOpenProjectPicker, onCopyProjectId, onSignOut, hrefForRoute, onNavigate }: AppSidebarProps) {
   const sections: Array<{ title: string; entries: NavigationEntry[] }> = [
     { title: 'Projeto', entries: [
       { label: 'Tarefas', route: 'tasks', icon: CheckSquare, count: taskCount },
@@ -81,6 +82,7 @@ export function AppSidebar({ activeRoute, activeProjectId, projectName, projectV
     ] },
     { title: 'Sistema', entries: [
       { label: 'Administração', route: 'settings', icon: Settings2 },
+      ...(systemAdmin ? [{ label: 'Auditoria', route: 'audit' as const, icon: ScrollText }] : []),
       { label: 'Ajuda', route: 'help', icon: CircleHelp }
     ] }
   ];

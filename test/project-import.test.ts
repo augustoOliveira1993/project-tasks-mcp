@@ -75,10 +75,10 @@ test('real export imports atomically preserving IDs, history and content, disabl
   const task = await Task.findById(seed.data.tasks[0]._id).lean();
   assert.deepEqual(task!.dependencies, seed.data.tasks[0].dependencies);
   assert.deepEqual(task!.acceptanceProgress, [true]);
-  assert.equal(task!.status, 'bloqueada');
+  assert.equal(task!.status, 'pendente');
   assert.equal(task!.createdAt.toISOString(), seed.exportedAt);
   assert.equal(task!.leaseUntil, undefined);
-  assert.equal((await Execution.findById(seed.data.executions[0]._id))?.status, 'bloqueada');
+  assert.equal((await Execution.findById(seed.data.executions[0]._id))?.status, 'expired');
   const job = await AutomationJob.findById(seed.data.automationJobs[0]._id).lean();
   assert.equal(job!.status, 'cancelled'); assert.equal(job!.authorizationValid, false); assert.equal(job!.turnInFlight, false);
   assert.equal(job!.runnerId, undefined);

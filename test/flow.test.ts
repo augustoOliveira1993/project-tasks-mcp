@@ -144,17 +144,17 @@ test('cycles, cross-project dependencies and concurrent graph write skew rejecte
   const edits = await Promise.allSettled([[c, d], [d, c]].map(([x, y]) => service.call(agent, 'edit_record', { operationId: op(), projectId: p._id, kind: 'task', id: x._id, version: x.version, data: { dependencies: [y._id] } })));
   assert.equal(edits.filter(r => r.status === 'fulfilled').length, 1);
 });
-test('expiry blocks, rejects old updates and requires explicit recovery', async () => {
+test('expiry returns task to pending (never blocks) and rejects old updates', async () => {
   const { p, create } = await fixture(); let t = await claim(p, await create('Expires'));
   const old = t;
   await Task.updateOne({ _id: t._id }, { leaseUntil: new Date(0) });
   await assert.rejects(service.call(agent, 'submit_task', { ...active(p, t), result }), /expired/);
   await Promise.all([service.expire(), service.expire()]);
   t = (await Task.findById(t._id).lean())!;
-  assert.equal(t.status, 'bloqueada');
+  assert.equal(t.status, 'pendente');
+  assert.equal((await Execution.findById(old.executionId))?.status, 'expired');
   assert.equal(await Event.countDocuments({ entityId: t._id, action: 'expired' }), 1);
-  await assert.rejects(claim(p, t), /unavailable/);
-  t = await review(p, t, 'unblock'); t = await claim(p, t);
+  t = await claim(p, t);
   assert.notEqual(t.executionId, old.executionId);
   await assert.rejects(service.call(agent, 'heartbeat_task', { ...active(p, t), executionId: old.executionId }), /inactive/);
   assert.equal(await Execution.countDocuments({ taskId: t._id }), 2);

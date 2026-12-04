@@ -14,6 +14,7 @@ import { logger } from './logger.js';
 import { z, ZodError } from 'zod';
 import { eventCursor, type EventFilter } from './events.js';
 import { adminPage } from './admin-page.js';
+import { AuditService } from './services/audit-service.js';
 
 // Com TRUSTED_LOCAL_SECRET definido, o cabeçalho de e-mail só vale junto do segredo em X-Project-Tasks-Secret.
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -345,7 +346,7 @@ export function createApp(service: Service, origins: string[]) {
     if (existsSync(index)) { res.sendFile(index); return; }
     res.type('html').send(adminPage);
   };
-  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/files', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/settings', '/help'], sendAdminApp);
+  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/files', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/audit', '/settings', '/help'], sendAdminApp);
   app.post('/admin/tasks/search', async (req, res, next) => {
     try {
       const actor = await authenticate(token(req.headers.authorization), 'human');
@@ -512,6 +513,27 @@ export function createApp(service: Service, origins: string[]) {
       durationMs: Number((Number(process.hrtime.bigint() - startedAt) / 1000000).toFixed(1))
     });
     res.json(result);
+  });
+  const audit = new AuditService(service);
+  app.get('/admin/audit/events', async (req, res) => {
+    const actor = await authenticate(token(req.headers.authorization), 'human');
+    const text = (max: number) => z.string().trim().max(max).optional();
+    const query = z.object({
+      projectId: z.string().uuid().optional(), taskId: z.string().uuid().optional(), author: text(320), credentialId: z.string().uuid().optional(),
+      tool: text(120), action: text(120), kind: text(120), origin: text(120), from: text(40), to: text(40), search: text(200), after: text(500),
+      limit: z.coerce.number().int().min(1).max(200).default(50)
+    }).strict().parse(req.query);
+    const result = await audit.list(actor, query);
+    logger.info('Audit log queried', { event: 'admin_audit_query', actor: actor.userId, rows: result.items.length, outcome: 'success' });
+    res.json(result);
+  });
+  app.get('/admin/audit/facets', async (req, res) => {
+    const actor = await authenticate(token(req.headers.authorization), 'human');
+    res.json(await audit.facets(actor));
+  });
+  app.get('/admin/audit/events/:eventId', async (req, res) => {
+    const actor = await authenticate(token(req.headers.authorization), 'human');
+    res.json(await audit.detail(actor, z.string().uuid().parse(req.params.eventId)));
   });
   app.get('/admin/credentials', async (req, res) => {
     const actor = await authenticate(token(req.headers.authorization), 'human');

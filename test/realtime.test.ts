@@ -90,7 +90,7 @@ test('scope edits invalidate release; expired reservations cannot revive executi
   await AutomationJob.updateOne({ _id: job._id }, { reservationUntil: new Date(0) });
   await service.automation.runner(agent, { action: 'heartbeat', operationId: op(), runnerId: runner._id });
   await service.automation.expire();
-  assert.equal((await Task.findById(t._id))!.status, 'bloqueada');
+  assert.equal((await Task.findById(t._id))!.status, 'pendente');
   assert.equal((await Execution.findById(execution.executionId))!.status, 'expired');
   await assert.rejects(taskCall(job, 'heartbeat_task', { operationId: op(), version: execution.version, executionId: execution.executionId }), /inactive/);
 });

@@ -110,7 +110,7 @@ Erros de ferramenta retornam `code`, `error`, `reason`, `recoverable` e `nextAct
 - Dependência não aprovada: consulte o contexto e aguarde aprovação humana.
 - Tarefa indisponível: confirme o status antes de repetir `claim_task`.
 - `executionId` inválido: consulte `diagnose_task_execution` sem o ID e use o identificador canônico retornado; não repita `claim_task` enquanto a tarefa estiver `em_execucao`. Para vínculo persistido inconsistente, use `recover_task_execution` com a versão atual, `operationId` novo e motivo. A recuperação exige o responsável da execução, o runner autorizado ou administrador do projeto; estados múltiplos/ambíguos precisam de intervenção administrativa.
-- Execução expirada ou inativa: não reutilize o `executionId`; consulte `get_task_context` e, se a tarefa estiver pendente e as dependências permitirem, faça uma nova reivindicação. Se estiver bloqueada, resolva o bloqueio explicitamente antes de continuar.
+- Execução expirada ou inativa: não reutilize o `executionId`; o servidor devolve a tarefa para `pendente` (a execução fica `expired`). Consulte `get_task_context` e, se as dependências permitirem, faça uma nova reivindicação. Nenhum processo automático (lease, runner, importação, recuperação) bloqueia tarefa: `bloqueada` só nasce de pessoa pelo painel ou de `block_task`/`set_task_status` a pedido explícito do usuário.
 - Outra credencial: não repita a mutação; o agente responsável ou uma pessoa deve decidir o próximo passo.
 - Credencial ou acesso: valide token, projeto e escopo antes de tentar de novo.
 
