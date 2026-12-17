@@ -66,6 +66,48 @@ export function expressionIsReady(node?: FilterNode, root = true): boolean {
   return node.value !== undefined && node.value !== null;
 }
 
+export type ConditionEntry = { path: number[]; condition: FilterCondition };
+
+/** Condições completas (prontas para aplicar), com o caminho de cada uma na árvore. */
+export function listReadyConditions(node: FilterNode, path: number[] = []): ConditionEntry[] {
+  if (node.kind === 'condition') return expressionIsReady(node, false) ? [{ path, condition: node }] : [];
+  return node.children.flatMap((child, index) => listReadyConditions(child, [...path, index]));
+}
+
+/** Conta condições incompletas e grupos vazios (fora da raiz) que bloqueiam o aplicar. */
+export function countPendingFilterItems(node?: FilterNode, root = true): number {
+  if (!node) return 0;
+  if (node.kind === 'condition') return expressionIsReady(node, false) ? 0 : 1;
+  if (!node.children.length) return root ? 0 : 1;
+  return node.children.reduce((total, child) => total + countPendingFilterItems(child, false), 0);
+}
+
+function pruneEmptyGroups(group: FilterGroup): FilterGroup {
+  return { ...group, children: group.children.flatMap((child): FilterNode[] => {
+    if (child.kind === 'condition') return [child];
+    const pruned = pruneEmptyGroups(child);
+    return pruned.children.length ? [pruned] : [];
+  }) };
+}
+
+/** Remove o nó no caminho indicado e descarta subgrupos que ficarem vazios. */
+export function removeFilterNodeAt(root: FilterGroup, path: number[]): FilterGroup {
+  if (!path.length) return emptyFilterGroup();
+  const remove = (group: FilterGroup, rest: number[]): FilterGroup => {
+    const [index, ...tail] = rest;
+    return { ...group, children: group.children.flatMap((child, childIndex): FilterNode[] => {
+      if (childIndex !== index) return [child];
+      if (!tail.length) return [];
+      return child.kind === 'group' ? [remove(child, tail)] : [child];
+    }) };
+  };
+  return pruneEmptyGroups(remove(root, path));
+}
+
+export function sameFilterExpression(a: FilterGroup, b: FilterGroup): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function decodeFilterExpression(value: string | null): FilterGroup {
   if (!value?.startsWith('v1.') || value.length > 8192) return emptyFilterGroup();
   try {

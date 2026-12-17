@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { defaultCondition, filterFields, operatorLabels, operatorsForField, type FilterCondition, type FilterField, type FilterGroup, type FilterNode } from './advanced-filter';
+import { countPendingFilterItems, defaultCondition, expressionIsReady, filterFields, listReadyConditions, operatorLabels, operatorsForField, removeFilterNodeAt, sameFilterExpression, type FilterCondition, type FilterField, type FilterGroup, type FilterNode } from './advanced-filter';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
@@ -99,17 +99,39 @@ export function OptionValuePicker({ options, value, ariaLabel, multiple, boolean
   </div>;
 }
 
+type ActiveChip = { key: string; label: string; clear: () => void };
+
 type Props = {
   open: boolean;
   draft: FilterGroup;
+  /** Expressão já aplicada à lista; serve para detectar alterações não aplicadas. */
+  applied: FilterGroup;
   valid: boolean;
   setDraft: Dispatch<SetStateAction<FilterGroup>>;
   options: Partial<Record<FilterField, Option[]>>;
   quickControls?: ReactNode;
+  /** Filtros rápidos já ativos na lista (aplicados na hora), exibidos no resumo. */
+  activeChips?: ActiveChip[];
+  /** Total de tarefas da lista atual. */
+  resultCount?: number;
   close: () => void;
   apply: () => void;
   clear: () => void;
 };
+
+const maxVisibleChips = 4;
+
+function describeCondition(condition: FilterCondition, options: Props['options']) {
+  const field = filterFields.find(item => item.value === condition.field);
+  const operator = operatorLabels[condition.operator];
+  const labelOf = (value: unknown) => options[condition.field]?.find(option => option.value === String(value))?.label ?? String(value);
+  if (operatorsWithoutValue.has(condition.operator)) return `${field?.label ?? condition.field} ${operator}`;
+  const raw = condition.value;
+  const text = Array.isArray(raw)
+    ? condition.operator === 'between' ? `${raw[0]} e ${raw[1]}` : raw.map(labelOf).join(', ')
+    : typeof raw === 'boolean' ? raw ? 'Sim' : 'Não' : labelOf(raw ?? '');
+  return `${field?.label ?? condition.field} ${operator} ${text}`;
+}
 
 function updateNode(node: FilterNode, path: number[], update: (target: FilterNode) => FilterNode): FilterNode {
   if (!path.length) return update(node);
@@ -122,16 +144,17 @@ function addChild(group: FilterGroup, path: number[], child: FilterNode): Filter
   return updateNode(group, path, node => node.kind === 'group' ? { ...node, children: [...node.children, child] } : node) as FilterGroup;
 }
 
-function GroupEditor({ group, path, depth, options, setDraft, remove }: {
-  group: FilterGroup; path: number[]; depth: number; options: Props['options']; setDraft: Props['setDraft']; remove?: () => void;
+function GroupEditor({ group, path, depth, options, setDraft, showErrors, remove }: {
+  group: FilterGroup; path: number[]; depth: number; options: Props['options']; setDraft: Props['setDraft']; showErrors: boolean; remove?: () => void;
 }) {
+  const emptyInvalid = showErrors && depth > 0 && !group.children.length;
   function editChild(index: number, update: (node: FilterNode) => FilterNode) {
     setDraft(current => updateNode(current, [...path, index], update) as FilterGroup);
   }
   function removeChild(index: number) {
     setDraft(current => updateNode(current, path, node => node.kind === 'group' ? { ...node, children: node.children.filter((_item, childIndex) => childIndex !== index) } : node) as FilterGroup);
   }
-  return <div className={`${depth ? 'ml-3 border-l-2 border-indigo-100 pl-3' : ''} grid gap-2.5`}>
+  return <div tabIndex={emptyInvalid ? -1 : undefined} data-invalid={emptyInvalid || undefined} className={`${depth ? 'ml-3 border-l-2 border-indigo-100 pl-3' : ''} ${emptyInvalid ? 'rounded-md border-l-amber-400 outline-none ring-1 ring-amber-300' : ''} grid gap-2.5`}>
     <div className="flex flex-wrap items-center gap-2">
       <strong className="text-[10px] text-slate-500">Combine as</strong>
       <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Combinar condições">
@@ -139,10 +162,10 @@ function GroupEditor({ group, path, depth, options, setDraft, remove }: {
       </div>
       {depth > 0 && <Button type="button" variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={remove}>Remover grupo</Button>}
     </div>
-    {!group.children.length && <p className="m-0 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-[10px] text-slate-400">Adicione uma condição ou um grupo para começar.</p>}
+    {!group.children.length && <p className={`m-0 rounded-lg border border-dashed px-3 py-4 text-center text-[10px] ${emptyInvalid ? 'border-amber-400 font-medium text-amber-700' : 'border-slate-200 text-slate-400'}`}>{emptyInvalid ? '⚠ Grupo vazio. Adicione uma condição ou remova o grupo.' : 'Adicione uma condição ou um grupo para começar.'}</p>}
     {group.children.map((node, index) => node.kind === 'group'
-      ? <GroupEditor key={`${path.join('.')}-${index}`} group={node} path={[...path, index]} depth={depth + 1} options={options} setDraft={setDraft} remove={() => removeChild(index)} />
-      : <ConditionEditor key={`${path.join('.')}-${index}`} condition={node} options={options} onChange={update => editChild(index, current => current.kind === 'condition' ? update(current) : current)} onRemove={() => removeChild(index)} />)}
+      ? <GroupEditor key={`${path.join('.')}-${index}`} group={node} path={[...path, index]} depth={depth + 1} options={options} setDraft={setDraft} showErrors={showErrors} remove={() => removeChild(index)} />
+      : <ConditionEditor key={`${path.join('.')}-${index}`} condition={node} options={options} showErrors={showErrors} onChange={update => editChild(index, current => current.kind === 'condition' ? update(current) : current)} onRemove={() => removeChild(index)} />)}
     <div className="flex flex-wrap gap-1.5">
       <Button type="button" variant="outline" size="sm" onClick={() => setDraft(current => addChild(current, path, defaultCondition()))}>＋ Condição</Button>
       {depth < 2 && <Button type="button" variant="outline" size="sm" onClick={() => setDraft(current => addChild(current, path, { kind: 'group', operator: 'AND', children: [defaultCondition()] }))}>＋ Grupo</Button>}
@@ -150,9 +173,10 @@ function GroupEditor({ group, path, depth, options, setDraft, remove }: {
   </div>;
 }
 
-function ConditionEditor({ condition, options, onChange, onRemove }: {
-  condition: FilterCondition; options: Props['options']; onChange: (update: (value: FilterCondition) => FilterCondition) => void; onRemove: () => void;
+function ConditionEditor({ condition, options, showErrors, onChange, onRemove }: {
+  condition: FilterCondition; options: Props['options']; showErrors: boolean; onChange: (update: (value: FilterCondition) => FilterCondition) => void; onRemove: () => void;
 }) {
+  const invalid = showErrors && !expressionIsReady(condition, false);
   const field = filterFields.find(item => item.value === condition.field)!;
   const operators = operatorsForField[condition.field];
   const values = options[condition.field] ?? [];
@@ -190,33 +214,102 @@ function ConditionEditor({ condition, options, onChange, onRemove }: {
     if (field.type === 'number') return <Input className={controlClass} aria-label={aria} type="number" min="0" max="5" step="1" value={String(value ?? '')} onChange={event => set(event.target.value === '' ? '' : Number(event.target.value))} />;
     return <Input className={controlClass} aria-label={aria} value={String(value ?? '')} placeholder={condition.field === 'id' ? 'ID ou prefixo' : 'Digite um valor'} onChange={event => set(event.target.value)} />;
   };
-  return <div className="grid @container gap-2 rounded-[10px] border border-slate-200 bg-white p-2.5 shadow-[0_1px_2px_#1d29390d]">
+  return <div tabIndex={invalid ? -1 : undefined} data-invalid={invalid || undefined} className={`grid @container gap-2 rounded-[10px] border bg-white p-2.5 shadow-[0_1px_2px_#1d29390d] outline-none ${invalid ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-200'}`}>
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 @max-[520px]:grid-cols-1">
       <label className={fieldClass}>Campo<Select value={condition.field} onValueChange={value => changeField(value as FilterField)}><SelectTrigger className={controlClass}><SelectValue /></SelectTrigger><SelectContent>{filterFields.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select></label>
       <label className={fieldClass}>Operador<Select value={condition.operator} onValueChange={value => setOperator(value as FilterCondition['operator'])}><SelectTrigger className={controlClass}><SelectValue /></SelectTrigger><SelectContent>{operators.map(operator => <SelectItem key={operator} value={operator}>{operatorLabels[operator]}</SelectItem>)}</SelectContent></Select></label>
       <Button type="button" variant="ghost" size="sm" className="self-end text-muted-foreground @max-[520px]:justify-self-end" onClick={onRemove} aria-label="Remover condição">Remover</Button>
     </div>
-    {!noValue && <div className={`grid gap-2 ${range ? 'grid-cols-2' : 'grid-cols-1'}`}>
+    {!noValue && <div data-value-control className={`grid gap-2 ${range ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {optionPicker
         ? <div className={fieldClass}><span>Valor</span>{renderValue(condition.value, next => onChange(current => ({ ...current, value: next as FilterCondition['value'] })), `filtro ${field.label}`)}</div>
         : <label className={fieldClass}>{range ? (field.type === 'number' ? 'Mínimo' : 'De') : 'Valor'}{renderValue(range ? (Array.isArray(condition.value) ? condition.value[0] : '') : condition.value, next => range ? setRangePart(0, next) : onChange(current => ({ ...current, value: next as FilterCondition['value'] })), range ? 'Valor mínimo/inicial' : 'Valor do filtro')}</label>}
       {range && <label className={fieldClass}>{field.type === 'number' ? 'Máximo' : 'Até'}{renderValue(Array.isArray(condition.value) ? condition.value[1] : '', next => setRangePart(1, next), 'Valor máximo/final')}</label>}
     </div>}
+    {invalid && <p className="m-0 text-xs font-medium text-amber-700">⚠ Condição incompleta. Preencha o valor ou remova a condição.</p>}
   </div>;
 }
 
-export function AdvancedTaskFilterPanel({ open, draft, valid, setDraft, options, quickControls, close, apply, clear }: Props) {
+export function AdvancedTaskFilterPanel({ open, draft, applied, valid, setDraft, options, quickControls, activeChips = [], resultCount, close, apply, clear }: Props) {
+  const [showErrors, setShowErrors] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [chipsExpanded, setChipsExpanded] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) return;
+    setShowErrors(false); setConfirmDiscard(false); setChipsExpanded(false); setFocusTick(0);
+  }, [open]);
+
+  // Depois de tentar aplicar com pendências, leva o foco à primeira delas.
+  useEffect(() => {
+    if (!focusTick) return;
+    const target = bodyRef.current?.querySelector<HTMLElement>('[data-invalid="true"]');
+    if (!target) return;
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    (target.querySelector<HTMLElement>('[data-value-control] input, [data-value-control] button') ?? target).focus({ preventScroll: true });
+  }, [focusTick]);
+
   if (!open) return null;
-  return <Sheet open={open} onOpenChange={nextOpen => { if (!nextOpen) close(); }}>
-    <SheetContent side="right" showCloseButton={false} aria-labelledby="advanced-filter-title" className="w-full gap-0 p-0 sm:max-w-[580px]">
+
+  const dirty = !sameFilterExpression(draft, applied);
+  const pending = countPendingFilterItems(draft);
+  const draftChips = listReadyConditions(draft).map(({ path, condition }) => ({
+    key: `rule-${path.join('.')}`,
+    label: describeCondition(condition, options),
+    remove: () => setDraft(current => removeFilterNodeAt(current, path))
+  }));
+  const chips = [
+    ...activeChips.map(chip => ({ key: `live-${chip.key}`, label: chip.label, remove: chip.clear })),
+    ...draftChips
+  ];
+  const visibleChips = chipsExpanded ? chips : chips.slice(0, maxVisibleChips);
+  const hiddenChips = chips.length - visibleChips.length;
+
+  function requestClose() {
+    if (dirty) { setConfirmDiscard(true); return; }
+    close();
+  }
+  function tryApply() {
+    if (!valid) { setShowErrors(true); setFocusTick(tick => tick + 1); return; }
+    if (dirty) apply();
+  }
+
+  return <Sheet open={open} onOpenChange={nextOpen => { if (!nextOpen) requestClose(); }}>
+    <SheetContent
+      side="right" showCloseButton={false} aria-labelledby="advanced-filter-title" className="w-full gap-0 p-0 sm:max-w-[580px]"
+      onOpenAutoFocus={event => { event.preventDefault(); bodyRef.current?.querySelector<HTMLElement>('button, input, select')?.focus(); }}
+      onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); tryApply(); } }}
+    >
       <SheetHeader className="shrink-0 flex-row items-start justify-between gap-4 border-b border-border px-5 py-5">
-        <div className="grid gap-1"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Construtor de regras</span><SheetTitle id="advanced-filter-title">Filtros avançados</SheetTitle><SheetDescription className="max-w-[410px]">Combine campos da tarefa e sinais de colaboração. Grupos podem usar AND ou OR.</SheetDescription></div>
-        <Button type="button" variant="outline" size="sm" onClick={close} aria-label="Fechar filtros">Fechar</Button>
+        <div className="grid gap-1"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Construtor de regras</span><SheetTitle id="advanced-filter-title" className="flex items-center gap-2">Filtros avançados{chips.length > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground">{chips.length} {chips.length === 1 ? 'ativo' : 'ativos'}</span>}</SheetTitle><SheetDescription className="max-w-[410px]">Filtre por campos da tarefa e combine regras com E/OU (AND/OR).</SheetDescription></div>
+        <Button type="button" variant="outline" size="icon" onClick={requestClose} aria-label="Fechar filtros"><span aria-hidden="true" className="text-lg leading-none">×</span></Button>
       </SheetHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{quickControls && <div className="mb-5 border-b border-border pb-4">{quickControls}</div>}<GroupEditor group={draft} path={[]} depth={0} options={options} setDraft={setDraft} /></div>
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3.5 max-[420px]:grid max-[420px]:grid-cols-2">
-        <Button type="button" variant="ghost" onClick={clear}>Limpar</Button>
-        <div className="ml-auto flex items-center gap-2 max-[420px]:col-[1/-1] max-[420px]:ml-0 max-[420px]:justify-end">{!valid && <span className="text-xs text-amber-700" role="status">Complete as condições antes de aplicar.</span>}<Button type="button" variant="outline" onClick={close}>Cancelar</Button><Button type="button" onClick={apply} disabled={!valid}>Aplicar filtros</Button></div>
+      <div className="grid shrink-0 gap-2 border-b border-border px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtros ativos">
+          {chips.length ? visibleChips.map(chip => <span key={chip.key} className="inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 py-0.5 pr-1 pl-2.5 text-xs font-medium text-indigo-800">
+            <span className="max-w-[300px] truncate" title={chip.label}>{chip.label}</span>
+            <Button type="button" variant="ghost" size="icon" className="size-5 rounded-full text-indigo-700 hover:bg-indigo-100" aria-label={`Remover filtro: ${chip.label}`} onClick={chip.remove}>×</Button>
+          </span>) : <span className="text-xs text-muted-foreground">Nenhum filtro ativo</span>}
+          {(hiddenChips > 0 || (chipsExpanded && chips.length > maxVisibleChips)) && <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{chipsExpanded ? 'Mostrar menos' : `+${hiddenChips}`}</Button>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+          {resultCount !== undefined && <span>Lista atual: {resultCount} tarefa(s)</span>}
+          {dirty && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">Alterações não aplicadas</span>}
+        </div>
+      </div>
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{quickControls && <div className="mb-5 border-b border-border pb-4">{quickControls}</div>}<GroupEditor group={draft} path={[]} depth={0} options={options} setDraft={setDraft} showErrors={showErrors} /></div>
+      <footer className="grid gap-2 border-t border-border px-5 py-3.5">
+        {showErrors && !valid && <p className="m-0 rounded-md bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800" role="status">⚠ Complete as condições antes de aplicar{pending > 0 ? ` (${pending} ${pending === 1 ? 'pendente' : 'pendentes'})` : ''}.</p>}
+        {confirmDiscard && <div className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm" role="alertdialog" aria-label="Descartar alterações">
+          <strong>Descartar alterações?</strong>
+          <div className="ml-auto flex gap-2"><Button type="button" size="sm" autoFocus onClick={() => setConfirmDiscard(false)}>Continuar editando</Button><Button type="button" size="sm" variant="ghost" className="text-red-700" onClick={() => { setConfirmDiscard(false); close(); }}>Descartar</Button></div>
+        </div>}
+        <div className="flex flex-wrap items-center justify-between gap-2 max-[420px]:grid max-[420px]:grid-cols-2">
+          <Button type="button" variant="ghost" onClick={clear}>Limpar</Button>
+          <div className="ml-auto flex items-center gap-2 max-[420px]:col-[1/-1] max-[420px]:ml-0 max-[420px]:justify-end"><Button type="button" variant="outline" onClick={requestClose}>{dirty ? 'Cancelar' : 'Fechar'}</Button><Button type="button" onClick={tryApply} disabled={!dirty} title="Ctrl+Enter">Aplicar filtros{draftChips.length ? ` (${draftChips.length})` : ''}</Button></div>
+        </div>
       </footer>
     </SheetContent>
   </Sheet>;

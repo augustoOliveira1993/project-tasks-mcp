@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filtros avançados — wireframes e protótipo dos fluxos</title>
+<style>
+:root{--pri:#5b5bd6;--pri-d:#4747b8;--pri-l:#eef0ff;--bd:#dfe3ec;--mut:#6b7385;--tx:#1d2433;--bg:#f6f7fb;--warn:#b45309;--warn-l:#fff4e0;--err:#c2410c;--ok:#15803d}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;color:var(--tx);background:var(--bg)}
+button{font:inherit;cursor:pointer}
+h1{font-size:20px;margin:0}
+.top{background:#fff;border-bottom:1px solid var(--bd);padding:14px 24px;display:flex;gap:24px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:50}
+.top p{margin:0;color:var(--mut);font-size:13px}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs button{border:1px solid var(--bd);background:#fff;padding:7px 14px;border-radius:8px;font-weight:600;color:var(--mut)}
+.tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.page{display:none;padding:24px;max-width:1500px;margin:0 auto}
+.page.on{display:block}
+
+/* ====== PROTÓTIPO ====== */
+.app{background:#fff;border:1px solid var(--bd);border-radius:12px;min-height:560px;position:relative;overflow:hidden}
+.app-bar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--bd)}
+.app-bar h2{margin:0;font-size:16px}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:8px;padding:7px 14px;font-weight:600;color:var(--tx)}
+.btn:hover{background:#f3f4f9}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.p:hover{background:var(--pri-d)}
+.btn.p:disabled{opacity:.45;cursor:not-allowed}
+.btn.g{border-color:transparent;background:transparent}
+.btn.g:hover{background:#f0f1f7}
+.btn.d{color:var(--err)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.badge{background:var(--pri);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
+.strip{display:flex;align-items:center;gap:10px;padding:8px 18px;background:var(--pri-l);font-size:13px;border-bottom:1px solid var(--bd)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 18px;border-bottom:1px solid #eef0f5;font-size:13px}
+th{color:var(--mut);font-weight:600;font-size:12px}
+.tag{display:inline-block;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600}
+.t-Alta{background:#fde8e4;color:#b42318}.t-Média{background:#fff1d6;color:#a15c07}.t-Baixa{background:#e3f4e8;color:#17703a}
+.empty{padding:60px 20px;text-align:center;color:var(--mut)}
+.overlay{position:absolute;inset:0;background:rgba(20,24,40,.42);display:none;z-index:20}
+.overlay.on{display:block}
+.sheet{position:absolute;top:0;right:0;bottom:0;width:min(580px,100%);background:#f8f9fc;border-left:1px solid var(--bd);display:flex;flex-direction:column;z-index:21;transform:translateX(105%);transition:transform .22s}
+.sheet.on{transform:none}
+.sh-hd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:16px 20px;background:#fff;border-bottom:1px solid var(--bd)}
+.eyebrow{font-size:10px;letter-spacing:.14em;color:var(--pri);font-weight:700}
+.sh-hd h3{margin:2px 0 2px;font-size:18px;display:flex;align-items:center;gap:8px}
+.sh-hd p{margin:0;color:var(--mut);font-size:12.5px}
+.ico{width:32px;height:32px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:18px;line-height:1}
+.sum{padding:10px 20px;background:#fff;border-bottom:1px solid var(--bd);display:grid;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--pri-l);color:#3a3aa0;border-radius:99px;padding:2px 4px 2px 10px;font-size:12px;font-weight:600;border:0;cursor:pointer;max-width:100%}
+.chip span.x{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+.chip:hover span.x{background:#d9dcff}
+.chip.ghost{background:#eee;color:#888;text-decoration:line-through}
+.cnt{font-size:12.5px;color:var(--mut);display:flex;gap:10px;align-items:center}
+.cnt b{color:var(--tx)}
+.cnt.zero b{color:var(--warn)}
+.dirty{background:var(--warn-l);color:var(--warn);border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700}
+.body{flex:1;overflow:auto;padding:16px 20px 24px;display:grid;gap:22px;align-content:start}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700;display:flex;justify-content:space-between;width:100%}
+legend button{font-size:11px;text-transform:none;letter-spacing:0;border:0;background:none;color:var(--pri);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fld{display:grid;gap:5px;font-size:12px;color:var(--mut);font-weight:600;position:relative}
+.sel,.inp{width:100%;min-height:36px;border:1px solid var(--bd);border-radius:8px;background:#fff;padding:6px 10px;font:inherit;font-size:13px;color:var(--tx);text-align:left}
+.sel{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sel .ph{color:#98a0b3}
+.sel.has{border-color:#aeb0f0}
+.sel .cv{color:#98a0b3;font-size:11px}
+.inp:focus,.sel:focus,.btn:focus-visible,.chip:focus-visible,.ico:focus-visible{outline:2px solid #aab0ff;outline-offset:1px}
+.inp.err,.cond.err{border-color:#e9a23b}
+.errtx{color:var(--err);font-size:11.5px;font-weight:500}
+.pop{position:absolute;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px #1d29392e;padding:8px;z-index:30;width:260px;display:grid;gap:6px}
+.pop .list{max-height:168px;overflow:auto;display:grid;gap:1px}
+.pop label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;font-weight:500;color:var(--tx);font-size:13px;cursor:pointer}
+.pop label:hover{background:#f3f4f9}
+.pop .pf{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--bd);padding-top:6px;font-size:11px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:99px;padding:2px;background:#fff}
+.seg button{border:0;background:none;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--mut)}
+.seg button.on{background:var(--pri-l);color:#3a3aa0}
+.seg .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pri);margin-left:5px}
+.short{display:flex;gap:6px;flex-wrap:wrap}
+.short button{border:1px solid var(--bd);background:#fff;border-radius:99px;font-size:12px;padding:3px 10px;color:var(--mut)}
+.short button.on{border-color:var(--pri);color:var(--pri);background:var(--pri-l)}
+.rules-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hint{color:var(--mut);font-size:12px;margin:0 0 8px}
+.grp{display:grid;gap:8px}
+.grp.sub{margin-left:6px;border-left:3px solid #c9cbf5;padding:8px 0 8px 12px;background:#f1f2fa;border-radius:0 10px 10px 0}
+.gh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
+.gh .sp{margin-left:auto;display:flex;gap:2px}
+.conn{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:10px;font-weight:800;letter-spacing:.1em}
+.conn:before,.conn:after{content:"";flex:1;height:1px;background:var(--bd)}
+.cond{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:8px;display:grid;gap:6px}
+.cr{display:grid;grid-template-columns:1.1fr 1fr auto;gap:8px;align-items:end}
+.cr .acts{display:flex;gap:2px}
+.vals{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.vals .inp{flex:1;min-width:120px}
+.pill{border:1px solid var(--bd);background:#fff;border-radius:99px;padding:3px 11px;font-size:12px;color:var(--mut)}
+.pill.on{background:var(--pri-l);border-color:var(--pri);color:#3a3aa0;font-weight:600}
+.emptyrules{border:1.5px dashed var(--bd);border-radius:12px;padding:16px;text-align:center;color:var(--mut);display:grid;gap:10px;justify-items:center}
+.addrow{display:flex;gap:6px;flex-wrap:wrap}
+.foot{background:#fff;border-top:1px solid var(--bd);padding:12px 20px;display:grid;gap:8px}
+.foot .r{display:flex;gap:8px;align-items:center}
+.foot .r .sp{margin-left:auto;display:flex;gap:8px}
+.warnb{display:flex;gap:8px;align-items:center;background:var(--warn-l);color:var(--warn);border-radius:8px;padding:7px 10px;font-size:12.5px;font-weight:600}
+.confirm{display:flex;gap:10px;align-items:center;background:#fff4f0;border:1px solid #f3c7b8;border-radius:8px;padding:8px 10px;font-size:13px}
+.confirm .sp{margin-left:auto;display:flex;gap:6px}
+.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:#1d2433;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;display:flex;gap:14px;align-items:center;z-index:40;box-shadow:0 6px 20px #0004}
+.toast button{background:none;border:0;color:#aab0ff;font-weight:700}
+.legend{margin:14px 0 0;display:flex;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:12.5px}
+kbd{background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px}
+.spec{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-bottom:16px;font-size:13px}
+.spec ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+
+/* ====== WIREFRAMES ====== */
+.wf-intro{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 20px;margin-bottom:22px}
+.wf-intro h2{margin:0 0 6px;font-size:16px}
+.map{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:12px}
+.map .b{border:1.5px solid #8b92a8;border-radius:8px;padding:6px 10px;background:#fff}
+.map .dc{border:1.5px dashed #8b92a8;background:#f1f2f7;border-radius:99px}
+.map .ar{color:#8b92a8;font-weight:700}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.nav a{border:1px solid var(--bd);background:#fff;border-radius:99px;padding:4px 12px;font-size:12px;color:var(--mut);text-decoration:none}
+.nav a:hover{border-color:var(--pri);color:var(--pri)}
+.flow{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 18px 20px;margin-bottom:20px}
+.flow h3{margin:0;font-size:15px}
+.flow .meta{color:var(--mut);font-size:12.5px;margin:2px 0 14px}
+.flow .meta b{color:var(--tx)}
+.row{display:flex;gap:6px;align-items:flex-start;overflow-x:auto;padding-bottom:8px}
+.fr{flex:0 0 auto;width:300px}
+.fr.m{width:200px}
+.fr .cap{margin-top:8px;font-size:12px;color:var(--mut)}
+.fr .cap b{color:var(--tx)}
+.arr{flex:0 0 64px;align-self:center;text-align:center;color:#8b92a8;font-size:11px;line-height:1.2}
+.arr i{display:block;font-style:normal;font-size:22px;font-weight:700}
+.arr.br{flex-basis:84px}
+.n{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e4572e;color:#fff;font-size:10px;font-weight:700;margin-right:4px;vertical-align:1px;font-style:normal}
+/* mini sheet */
+.ws{border:1.5px solid #7d849a;border-radius:8px;background:#fafbfd;font-size:10.5px;color:#444;overflow:hidden;display:flex;flex-direction:column;min-height:330px;position:relative}
+.ws.d{background:#e6e8ef}
+.w-hd{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #c8ccd8;background:#fff}
+.w-hd small{display:block;font-size:7.5px;letter-spacing:.12em;color:#7d849a}
+.w-hd b{font-size:12px}
+.w-badge{background:#8b92a8;color:#fff;border-radius:99px;padding:0 6px;font-size:8.5px;margin-left:5px;vertical-align:1px}
+.w-x{border:1px solid #aab;border-radius:5px;width:18px;height:18px;display:grid;place-items:center;font-size:12px;background:#fff}
+.w-sum{padding:6px 10px;background:#fff;border-bottom:1px solid #c8ccd8;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.w-sum em{color:#999;font-size:9.5px}
+.w-cnt{flex-basis:100%;font-size:9.5px;color:#666}
+.w-chip{border:1px solid #8b92a8;border-radius:99px;padding:0 6px;font-size:9px;background:#eef}
+.w-chip.mu{border-style:dashed;color:#999;text-decoration:line-through}
+.w-body{flex:1;padding:8px 10px;display:grid;gap:8px;align-content:start}
+.w-sec{font-size:8px;letter-spacing:.1em;color:#7d849a;font-weight:700;text-transform:uppercase;border-bottom:1px solid #dde;padding-bottom:2px;margin-bottom:3px}
+.w-g{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.w-f small{display:block;color:#777;font-size:8.5px;margin-bottom:1px}
+.w-in{border:1px solid #9aa1b5;border-radius:4px;padding:3px 6px;background:#fff;min-height:19px;font-size:9.5px;display:flex;justify-content:space-between}
+.w-in.e{border-color:#d58a15;background:#fff6e5}
+.w-in.f{background:#eef;border-color:#5b5bd6}
+.w-err{color:#c2410c;font-size:8.5px;margin-top:1px}
+.w-btn{border:1px solid #8b92a8;border-radius:5px;padding:2px 8px;background:#fff;font-size:9.5px;display:inline-block}
+.w-btn.p{background:#5b5bd6;color:#fff;border-color:#5b5bd6}
+.w-btn.off{opacity:.4}
+.w-btn.red{color:#c2410c;border-color:#e0a591}
+.w-btn.g{border-color:transparent;color:#666}
+.w-foot{border-top:1px solid #c8ccd8;background:#fff;padding:6px 10px;display:grid;gap:5px}
+.w-foot .r{display:flex;gap:5px;align-items:center}
+.w-foot .r .sp{margin-left:auto;display:flex;gap:5px}
+.w-warn{background:#fff4e0;border:1px solid #e9c58a;color:#8a5a0a;border-radius:4px;padding:2px 6px;font-size:9px}
+.w-cf{background:#fff4f0;border:1px solid #f0bba8;border-radius:4px;padding:3px 6px;font-size:9px;display:flex;gap:5px;align-items:center}
+.w-cf .sp{margin-left:auto;display:flex;gap:3px}
+.w-cond{border:1px solid #9aa1b5;border-radius:5px;background:#fff;padding:4px;display:grid;gap:3px}
+.w-cond.e{border-color:#d58a15}
+.w-cr{display:grid;grid-template-columns:1fr 1fr 14px;gap:3px;align-items:center}
+.w-cn{display:flex;align-items:center;gap:4px;font-size:7.5px;font-weight:800;color:#888;letter-spacing:.1em}
+.w-cn:before,.w-cn:after{content:"";flex:1;height:1px;background:#ccd}
+.w-gp{border-left:3px solid #aeb2e8;background:#f0f1fa;padding:4px 0 4px 6px;display:grid;gap:3px;border-radius:0 5px 5px 0}
+.w-seg{display:inline-flex;border:1px solid #9aa1b5;border-radius:99px;font-size:8.5px;overflow:hidden}
+.w-seg span{padding:1px 7px}.w-seg .on{background:#dde0ff;font-weight:700}
+.w-dash{border:1.5px dashed #9aa1b5;border-radius:6px;padding:8px;text-align:center;color:#777;font-size:9.5px;display:grid;gap:4px;justify-items:center}
+.w-pop{border:1px solid #7d849a;border-radius:6px;background:#fff;padding:4px;box-shadow:0 3px 8px #0003;display:grid;gap:2px;font-size:9.5px}
+.w-pop div{padding:1px 3px}
+.w-toast{position:absolute;bottom:52px;left:12px;right:12px;background:#2a3042;color:#fff;border-radius:5px;padding:4px 8px;font-size:9px;display:flex;justify-content:space-between}
+.w-toast u{color:#aab0ff}
+.w-ov{position:absolute;inset:0;background:#0003}
+.w-app{border:1.5px solid #7d849a;border-radius:8px;background:#fff;font-size:10px;min-height:330px;display:flex;flex-direction:column;overflow:hidden}
+.w-app .bar{display:flex;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid #c8ccd8}
+.w-app .bar b{flex:1}
+.w-app .st{background:#eef;padding:4px 9px;font-size:9px;border-bottom:1px solid #c8ccd8}
+.w-app .li{padding:6px 9px;border-bottom:1px solid #eee;display:flex;gap:6px}
+.w-app .li i{display:block;height:7px;background:#d8dbe6;border-radius:3px;flex:1;margin-top:3px}
+.w-app .em{flex:1;display:grid;place-items:center;text-align:center;color:#777;padding:10px;gap:6px;justify-items:center}
+.cap code{background:#eef;border-radius:4px;padding:0 4px;font-size:11px}
+@media(max-width:700px){.grid2,.cr{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>Filtros avançados — fluxos de melhoria</h1>
+    <p>Wireframes de todos os fluxos e protótipo clicável. Referência: <code>AdvancedTaskFilterPanel.tsx</code></p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="on" data-page="proto" role="tab">Protótipo interativo</button>
+    <button data-page="wire" role="tab">Wireframes dos fluxos</button>
+  </div>
+</div>
+
+<!-- ============ PROTÓTIPO ============ -->
+<section class="page on" id="proto">
+  <div class="spec">
+    <b>Como testar:</b> clique em <b>Filtros</b>. Tudo funciona: chips removíveis, contagem ao vivo, período com atalhos e validação, regras com grupos E/OU, desfazer, confirmação ao fechar sujo, aplicar inválido com foco na condição, estado de zero resultados.
+    <ul>
+      <li>Atalhos: <kbd>F</kbd> abre · <kbd>Esc</kbd> fecha popover, depois o painel · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> aplica.</li>
+      <li>Dados de exemplo: 24 tarefas fictícias. Hoje = 17/12/2026.</li>
+    </ul>
+  </div>
+  <div class="app" id="app"></div>
+</section>
+
+<!-- ============ WIREFRAMES ============ -->
+<section class="page" id="wire">
+  <div class="wf-intro">
+    <h2>Mapa geral</h2>
+    <div class="map" id="map"></div>
+    <p class="hint" style="margin-top:10px">Legenda: <span class="n">1</span> ponto de atenção numerado na legenda do quadro · setas mostram a ação que leva ao próximo quadro · tracejado laranja = campo com erro.</p>
+  </div>
+  <div class="nav" id="wnav"></div>
+  <div id="flows"></div>
+</section>
+
+<script>
+/* =========================================================
+   Navegação das abas
+   ========================================================= */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===b.dataset.page));
+});
+
+/* =========================================================
+   PROTÓTIPO
+   ========================================================= */
+const TODAY='2026-12-17';
+const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const br=iso=>iso?iso.split('-').reverse().join('/'):'';
+const titles=['Login com SSO','Exportar relatório PDF','Filtro por feature','Corrigir paginação','Tela de auditoria','Notificações por e-mail','Upload de anexos','Dashboard de portfólio','Busca global','Revisão de permissões','Cache de listagem','Ajustar tema escuro'];
+const PR=['Alta','Média','Baixa'],OW=['Ana','Bruno','Carla',null],FE=['Autenticação','Relatórios','Filtros'];
+const TASKS=Array.from({length:24},(_,i)=>{
+  const created=addDays(TODAY,-(i*3+1));
+  return {id:'T-'+String(100+i),title:titles[i%12]+(i>=12?' (v2)':''),priority:PR[i%3],owner:OW[(i*2+Math.floor(i/3))%4],feature:FE[Math.floor(i/2)%3],created,updated:addDays(created,Math.min((i*7)%20,-(-0)+ (i*7)%20)),unread:i%4===0};
+}).map(t=>({...t,updated:t.updated>TODAY?TODAY:t.updated}));
+
+const FIELDS={
+  priority:{label:'Prioridade',type:'enum',opts:PR},
+  owner:{label:'Responsável',type:'enum',opts:['Ana','Bruno','Carla','Sem responsável']},
+  feature:{label:'Feature',type:'enum',opts:FE},
+  title:{label:'Título',type:'text'},
+  unread:{label:'Comentários não lidos',type:'bool'},
+  created:{label:'Criada em',type:'date'},
+};
+const OPS={
+  enum:{in:'é um de',notIn:'não é',isEmpty:'está vazio',isNotEmpty:'não está vazio'},
+  text:{contains:'contém',eq:'é igual a',isEmpty:'está vazio'},
+  bool:{is:'é'},
+  date:{before:'antes de',after:'depois de',between:'entre'},
+};
+const QUICK=[['priority','Prioridade'],['owner','Responsável'],['feature','Feature']];
+
+let uid=1;
+const newCond=(field='priority')=>{
+  const t=FIELDS[field].type;
+  return {kind:'c',id:uid++,field,op:Object.keys(OPS[t])[0],value:t==='enum'?[]:t==='bool'?true:t==='date'?['','']:''};
+};
+const newGroup=(children=[])=>({kind:'g',id:uid++,op:'AND',children});
+const emptyFilter=()=>({quick:{priority:[],owner:[],feature:[]},period:{created:{from:'',to:''},updated:{from:'',to:''}},root:newGroup()});
+
+const S={open:false,applied:emptyFilter(),draft:emptyFilter(),ptab:'created',pop:null,search:'',confirm:null,showErr:false,toast:null,lastShort:null,hideSummary:false};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let toastTimer;
+
+/* ---- matching ---- */
+function condMatch(t,c){
+  const f=FIELDS[c.field];
+  let v=t[c.field];
+  if(c.field==='owner'&&v==null)v='Sem responsável';
+  const op=c.op,val=c.value;
+  if(op==='isEmpty')return v==null||v==='';
+  if(op==='isNotEmpty')return !(v==null||v==='');
+  if(f.type==='enum'){return op==='in'?val.includes(v):!val.includes(v)}
+  if(f.type==='text'){const a=String(v).toLowerCase(),b=String(val).toLowerCase();return op==='contains'?a.includes(b):a===b}
+  if(f.type==='bool')return v===val;
+  if(f.type==='date'){
+    if(op==='before')return v<val[0];
+    if(op==='after')return v>val[0];
+    return v>=val[0]&&v<=val[1];
+  }
+  return true;
+}
+function groupMatch(t,g){
+  const cs=g.children.filter(n=>n.kind==='g'?hasConds(n):complete(n));
+  if(!cs.length)return true;
+  const r=n=>n.kind==='g'?groupMatch(t,n):condMatch(t,n);
+  return g.op==='AND'?cs.every(r):cs.some(r);
+}
+const hasConds=g=>g.children.some(n=>n.kind==='g'?hasConds(n):complete(n));
+function complete(c){
+  const f=FIELDS[c.field];
+  if(c.op==='isEmpty'||c.op==='isNotEmpty')return true;
+  if(f.type==='enum')return c.value.length>0;
+  if(f.type==='text')return String(c.value).trim()!=='';
+  if(f.type==='bool')return true;
+  if(c.op==='between')return !!c.value[0]&&!!c.value[1]&&c.value[0]<=c.value[1];
+  return !!c.value[0];
+}
+function matches(t,f){
+  for(const [k] of QUICK){const sel=f.quick[k];if(sel.length){const v=k==='owner'&&t.owner==null?'Sem responsável':t[k];if(!sel.includes(v))return false}}
+  for(const k of ['created','updated']){const p=f.period[k];if(p.from&&t[k]<p.from)return false;if(p.to&&t[k]>p.to)return false}
+  return groupMatch(t,f.root);
+}
+const results=f=>TASKS.filter(t=>matches(t,f));
+
+/* ---- árvore ---- */
+function walk(g,fn,parent=null){for(const n of g.children){fn(n,g);if(n.kind==='g')walk(n,fn,g)}}
+function find(id){let r=null,p=null;if(S.draft.root.id===id)return {n:S.draft.root,p:null};walk(S.draft.root,(n,par)=>{if(n.id===id){r=n;p=par}});return {n:r,p}}
+function removeNode(id){const {n,p}=find(id);if(!p)return;p.children=p.children.filter(x=>x.id!==id);cleanup(S.draft.root)}
+function cleanup(g){g.children=g.children.filter(n=>{if(n.kind==='g'){cleanup(n);return n.children.length>0}return true})}
+function allConds(g){const r=[];walk(g,n=>{if(n.kind==='c')r.push(n)});return r}
+const depthOf=id=>{let d=0;(function rec(g,k){for(const n of g.children){if(n.id===id)d=k;if(n.kind==='g')rec(n,k+1)}})(S.draft.root,0);return d};
+
+/* ---- derivados ---- */
+function periodErr(p){return p.from&&p.to&&p.to<p.from?'Fim anterior ao início':''}
+function validity(f){
+  const bad=[];
+  for(const k of ['created','updated'])if(periodErr(f.period[k]))bad.push('p:'+k);
+  for(const c of allConds(f.root))if(!complete(c))bad.push('c:'+c.id);
+  return bad;
+}
+function chipsOf(f){
+  const out=[];
+  for(const [k,l] of QUICK){const v=f.quick[k];if(v.length)out.push({key:'q:'+k,label:`${l}: ${v.join(', ')}`,rm:()=>{S.draft.quick[k]=[]},focus:'q-'+k})}
+  for(const [k,l] of [['created','Criada'],['updated','Atualizada']]){
+    const p=f.period[k];if(!p.from&&!p.to)continue;
+    const lab=p.from&&p.to?`${l} ${br(p.from)}–${br(p.to)}`:p.from?`${l} ≥ ${br(p.from)}`:`${l} ≤ ${br(p.to)}`;
+    out.push({key:'p:'+k,label:lab,rm:()=>{S.draft.period[k]={from:'',to:''}},focus:'pd-'+k+'-from'});
+  }
+  for(const c of allConds(f.root)){
+    if(!complete(c))continue;
+    const fl=FIELDS[c.field];let v='';
+    if(c.op==='isEmpty'||c.op==='isNotEmpty')v='';
+    else if(fl.type==='enum')v=c.value.join(', ');
+    else if(fl.type==='bool')v=c.value?'Sim':'Não';
+    else if(fl.type==='date')v=c.op==='between'?`${br(c.value[0])}–${br(c.value[1])}`:br(c.value[0]);
+    else v=`“${c.value}”`;
+    out.push({key:'c:'+c.id,label:`${fl.label} ${OPS[fl.type][c.op]} ${v}`.trim(),rm:()=>removeNode(c.id),focus:'c-'+c.id+'-field'});
+  }
+  return out;
+}
+const isDirty=()=>JSON.stringify(S.draft)!==JSON.stringify(S.applied);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+/* ---- render ---- */
+const $app=document.getElementById('app');
+function render(){
+  // preserva foco e rolagem
+  const ae=document.activeElement;const fk=ae&&ae.dataset?ae.dataset.f:null;
+  const ss=ae&&ae.selectionStart!=null?[ae.selectionStart,ae.selectionEnd]:null;
+  const bodyEl=$app.querySelector('.body');const sc=bodyEl?bodyEl.scrollTop:0;
+  const ap=chipsOf(S.applied);
+  const res=results(S.applied);
+  $app.innerHTML=`
+  <div class="app-bar"><h2>Tarefas</h2><span style="color:var(--mut);font-size:12px">${TASKS.length} no total</span>
+    <button class="btn" data-act="open" style="margin-left:auto" data-f="open">Filtros${ap.length?`<span class="badge">${ap.length}</span>`:''}</button></div>
+  ${ap.length?`<div class="strip"><b>Filtros ativos: ${ap.length}</b><span style="color:var(--mut)">${res.length} de ${TASKS.length} tarefas</span><button class="btn sm g" data-act="stripclear" style="margin-left:auto">Limpar</button></div>`:''}
+  ${res.length?`<table><thead><tr><th>ID</th><th>Título</th><th>Prioridade</th><th>Responsável</th><th>Feature</th><th>Criada</th><th>Atualizada</th></tr></thead><tbody>${res.map(t=>`<tr><td>${t.id}</td><td>${esc(t.title)}${t.unread?' <span class="tag" style="background:#e8eaff;color:#3a3aa0">não lidos</span>':''}</td><td><span class="tag t-${t.priority}">${t.priority}</span></td><td>${t.owner||'<i style="color:#999">—</i>'}</td><td>${t.feature}</td><td>${br(t.created)}</td><td>${br(t.updated)}</td></tr>`).join('')}</tbody></table>`
+  :`<div class="empty"><b style="color:var(--tx);font-size:15px">Nenhuma tarefa corresponde aos filtros</b><p>Tente remover um filtro ou ajustar o período.</p><button class="btn p" data-act="open">Ajustar filtros</button> <button class="btn" data-act="stripclear">Limpar filtros</button></div>`}
+  <div class="overlay ${S.open?'on':''}" data-act="overlay"></div>
+  <aside class="sheet ${S.open?'on':''}" role="dialog" aria-labelledby="ttl" aria-modal="true">${S.open?panel():''}</aside>`;
+  const nb=$app.querySelector('.body');if(nb)nb.scrollTop=sc;
+  if(fk){const el=$app.querySelector(`[data-f="${fk}"]`);if(el){el.focus();if(ss&&el.setSelectionRange&&el.type!=='date'){try{el.setSelectionRange(ss[0],ss[1])}catch(e){}}}}
+}
+
+function panel(){
+  const d=S.draft,ch=chipsOf(d),bad=validity(d),res=results(d).length,dirty=isDirty();
+  const shown=ch.slice(0,4),more=ch.length-shown.length;
+  return `
+  <div class="sh-hd"><div><div class="eyebrow">CONSTRUTOR DE REGRAS</div><h3 id="ttl">Filtros avançados ${ch.length?`<span class="badge" style="margin:0">${ch.length} ativos</span>`:''}</h3><p>Filtre por campos da tarefa e combine regras com E/OU.</p></div>
+    <button class="ico" data-act="close" aria-label="Fechar filtros">×</button></div>
+  <div class="sum"><div class="chips">${ch.length?shown.map(c=>`<button class="chip" data-act="chip" data-key="${c.key}" title="Ir ao controle · clique no × para remover">${esc(c.label)} <span class="x" data-act="chiprm" data-key="${c.key}" aria-label="Remover">×</span></button>`).join('')+(more>0?`<button class="btn sm g" data-act="morechips">${S.hideSummary?'recolher':`+${more}`}</button>`:''):'<span style="color:var(--mut);font-size:12px">Nenhum filtro ativo</span>'}
+    ${S.hideSummary?ch.slice(4).map(c=>`<button class="chip" data-act="chip" data-key="${c.key}">${esc(c.label)} <span class="x" data-act="chiprm" data-key="${c.key}">×</span></button>`).join(''):''}</div>
+    <div class="cnt ${res===0?'zero':''}" aria-live="polite">${bad.length?`<b>${res}</b> tarefas <span style="color:var(--warn)">· contagem desatualizada (há erros)</span>`:res===0?'<b>Nenhuma</b> tarefa corresponde · tente remover um filtro':`<b>${res}</b> ${res===1?'tarefa corresponde':'tarefas correspondem'}`}${dirty?'<span class="dirty">Alterações não aplicadas</span>':''}</div></div>
+  <div class="body">
+    <fieldset><legend><span>Filtros rápidos</span></legend><div class="grid2">${QUICK.map(([k,l])=>quick(k,l)).join('')}</div></fieldset>
+    <fieldset><legend><span>Período</span>${(d.period[S.ptab].from||d.period[S.ptab].to)?`<button data-act="pclear">Limpar período</button>`:''}</legend>${period()}</fieldset>
+    <fieldset><legend><span>Regras avançadas</span><button data-act="collapse" style="display:none"></button></legend><p class="hint">Condições extras, combinadas com os filtros acima por <b>E</b>.</p>${group(d.root,0)}</fieldset>
+  </div>
+  ${S.toast?`<div class="toast">${esc(S.toast.msg)}${S.toast.undo?'<button data-act="undo">Desfazer</button>':''}</div>`:''}
+  <div class="foot">
+    ${S.showErr&&bad.length?`<div class="warnb">⚠ Complete as condições antes de aplicar (${bad.length} pendente${bad.length>1?'s':''}).</div>`:''}
+    ${S.confirm==='discard'?`<div class="confirm"><b>Descartar alterações?</b><div class="sp"><button class="btn sm p" data-act="keep" data-f="keep">Continuar editando</button><button class="btn sm d" data-act="discard">Descartar</button></div></div>`:''}
+    ${S.confirm==='clear'?`<div class="confirm"><b>Remover ${ch.length} filtros?</b><div class="sp"><button class="btn sm" data-act="keep" data-f="keep">Cancelar</button><button class="btn sm d" data-act="clearok">Remover</button></div></div>`:''}
+    <div class="r"><button class="btn g d" data-act="clearall" ${ch.length?'':'disabled'} style="${ch.length?'':'opacity:.4'}">Limpar tudo</button>
+      <div class="sp"><button class="btn" data-act="close">${dirty?'Cancelar':'Fechar'}</button><button class="btn p" data-act="apply" ${dirty?'':'disabled'} title="Ctrl+Enter">Aplicar filtros${ch.length?` (${ch.length})`:''}</button></div></div>
+  </div>`;
+}
+
+function quick(k,l){
+  const sel=S.draft.quick[k],o=S.pop===k;
+  const opts=FIELDS[k].opts.filter(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(S.search.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')));
+  return `<div class="fld">${l}
+    <button class="sel ${sel.length?'has':''}" data-act="pop" data-k="${k}" data-f="q-${k}" aria-expanded="${o}"><span class="${sel.length?'':'ph'}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sel.length?esc(sel.join(', ')):(k==='owner'?'Todos':'Todas')}</span><span class="cv">${sel.length?'<span data-act="qclear" data-k="'+k+'" title="Limpar">×</span> ':''}▾</span></button>
+    ${o?`<div class="pop"><input class="inp" data-f="search" data-act-in="search" placeholder="Buscar opções…" value="${esc(S.search)}" aria-label="Buscar opções">
+      <div class="list">${opts.length?opts.map(x=>`<label><input type="checkbox" data-act="qopt" data-k="${k}" data-v="${esc(x)}" ${sel.includes(x)?'checked':''}> ${esc(x)}</label>`).join(''):'<div style="padding:8px;color:var(--mut);font-weight:500;font-size:12px">Nenhuma opção encontrada. <button class="btn sm g" data-act="sclear">Limpar busca</button></div>'}</div>
+      <div class="pf"><span>${sel.length} selecionado${sel.length===1?'':'s'}</span><button class="btn sm g" data-act="popclose">Concluir</button></div></div>`:''}</div>`;
+}
+
+function period(){
+  const k=S.ptab,p=S.draft.period[k],er=periodErr(p),has=x=>S.draft.period[x].from||S.draft.period[x].to;
+  const sh=[['Hoje',0],['7 dias',7],['30 dias',30],['Este mês','m']];
+  return `<div style="display:grid;gap:10px"><div class="seg" role="radiogroup" style="justify-self:start">${[['created','Criada'],['updated','Atualizada']].map(([x,l])=>`<button role="radio" aria-checked="${S.ptab===x}" class="${S.ptab===x?'on':''}" data-act="ptab" data-k="${x}">${l}${has(x)?'<span class="dot"></span>':''}</button>`).join('')}</div>
+  <div class="short">${sh.map(([l,n])=>`<button class="${S.lastShort===k+l?'on':''}" data-act="short" data-n="${n}" data-l="${l}">${l}</button>`).join('')}</div>
+  <div class="grid2"><label class="fld">De<input class="inp ${er?'err':''}" type="date" data-f="pd-${k}-from" data-act-in="pfrom" value="${p.from}"></label>
+  <label class="fld">Até<input class="inp ${er?'err':''}" type="date" data-f="pd-${k}-to" data-act-in="pto" value="${p.to}">${er?`<span class="errtx">⚠ ${er}</span>`:''}</label></div></div>`;
+}
+
+function group(g,depth){
+  const kids=g.children;
+  return `<div class="grp ${depth?'sub':''}">
+    <div class="gh"><span>${depth?'Grupo ·':''} Combinar:</span>
+      <div class="seg" role="radiogroup" aria-label="Combinar condições">${[['AND','Todas (E)'],['OR','Qualquer (OU)']].map(([v,l])=>`<button role="radio" aria-checked="${g.op===v}" class="${g.op===v?'on':''}" data-act="gop" data-id="${g.id}" data-v="${v}" title="${v==='AND'?'A tarefa precisa cumprir todas as regras':'Basta cumprir uma das regras'}">${l}</button>`).join('')}</div>
+      ${kids.length===1&&!depth?'<span>Só faz diferença com 2+ regras</span>':''}
+      ${depth?`<span class="sp"><button class="btn sm g" data-act="ungroup" data-id="${g.id}">Desagrupar</button><button class="btn sm g d" data-act="rmgroup" data-id="${g.id}">Remover grupo</button></span>`:''}</div>
+    ${!kids.length&&!depth?`<div class="emptyrules"><div style="font-size:22px">⏷</div><div>Nenhuma regra ainda. Comece por um exemplo:</div>
+      <div class="addrow"><button class="btn sm" data-act="example" data-v="unread">Tem comentários não lidos</button><button class="btn sm" data-act="example" data-v="noowner">Sem responsável</button><button class="btn sm" data-act="example" data-v="recent">Criada nos últimos 7 dias</button></div></div>`:''}
+    ${kids.map((n,i)=>(i?`<div class="conn">${g.op==='AND'?'E':'OU'}</div>`:'')+(n.kind==='g'?group(n,depth+1):cond(n))).join('')}
+    <div class="addrow"><button class="btn sm g" data-act="addc" data-id="${g.id}" data-f="addc-${g.id}">＋ Condição</button>
+      <button class="btn sm g" data-act="addg" data-id="${g.id}" ${depth>=2?'disabled title="Limite de aninhamento"':''}>＋ Grupo</button></div></div>`;
+}
+
+function cond(c){
+  const f=FIELDS[c.field],t=f.type,ops=OPS[t];
+  const bad=S.showErr&&!complete(c);
+  let val='';
+  if(c.op==='isEmpty'||c.op==='isNotEmpty')val='';
+  else if(t==='enum')val=`<div class="vals">${f.opts.map(o=>`<button class="pill ${c.value.includes(o)?'on':''}" data-act="cval" data-id="${c.id}" data-v="${esc(o)}" aria-pressed="${c.value.includes(o)}">${esc(o)}</button>`).join('')}</div>`;
+  else if(t==='bool')val=`<div class="vals">${[[true,'Sim'],[false,'Não']].map(([v,l])=>`<button class="pill ${c.value===v?'on':''}" data-act="cbool" data-id="${c.id}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  else if(t==='text')val=`<input class="inp ${bad?'err':''}" data-f="c-${c.id}-v" data-act-in="ctext" data-id="${c.id}" value="${esc(c.value)}" placeholder="Digite um valor" aria-label="Valor">`;
+  else val=`<div class="vals"><input class="inp ${bad?'err':''}" type="date" data-f="c-${c.id}-v0" data-act-in="cdate0" data-id="${c.id}" value="${c.value[0]}" aria-label="${c.op==='between'?'De':'Data'}">${c.op==='between'?`<span style="color:var(--mut)">até</span><input class="inp ${bad?'err':''}" type="date" data-f="c-${c.id}-v1" data-act-in="cdate1" data-id="${c.id}" value="${c.value[1]}" aria-label="Até">`:''}</div>`;
+  return `<div class="cond ${bad?'err':''}" role="group" aria-label="Condição">
+    <div class="cr"><label class="fld">Campo<select class="inp" data-f="c-${c.id}-field" data-act-in="cfield" data-id="${c.id}">${Object.entries(FIELDS).map(([k,v])=>`<option value="${k}" ${k===c.field?'selected':''}>${v.label}</option>`).join('')}</select></label>
+    <label class="fld">Operador<select class="inp" data-act-in="cop" data-id="${c.id}" data-f="c-${c.id}-op">${Object.entries(ops).map(([k,v])=>`<option value="${k}" ${k===c.op?'selected':''}>${v}</option>`).join('')}</select></label>
+    <span class="acts"><button class="ico" style="width:28px;height:28px;font-size:13px" data-act="dup" data-id="${c.id}" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico" style="width:28px;height:28px;font-size:13px" data-act="rmc" data-id="${c.id}" title="Remover" aria-label="Remover condição">🗑</button></span></div>
+    ${val}${bad?`<span class="errtx">⚠ Condição incompleta${c.op==='between'&&c.value[0]&&c.value[1]&&c.value[0]>c.value[1]?': fim anterior ao início':''}</span>`:''}</div>`;
+}
+
+/* ---- ações ---- */
+function toast(msg,undo){clearTimeout(toastTimer);S.toast={msg,undo:undo?clone(S.draft):null};toastTimer=setTimeout(()=>{S.toast=null;render()},5000)}
+function undoable(msg,fn){const snap=clone(S.draft);fn();clearTimeout(toastTimer);S.toast={msg,undo:snap};toastTimer=setTimeout(()=>{S.toast=null;render()},5000)}
+function openPanel(){S.draft=clone(S.applied);S.open=true;S.pop=null;S.confirm=null;S.showErr=false;S.toast=null;render();setTimeout(()=>{const e=$app.querySelector('[data-f="q-priority"]');e&&e.focus()},60)}
+function closePanel(force){
+  if(!force&&isDirty()){S.confirm='discard';render();const k=$app.querySelector('[data-f="keep"]');k&&k.focus();return}
+  S.open=false;S.confirm=null;S.pop=null;S.toast=null;render();setTimeout(()=>{const e=$app.querySelector('[data-f="open"]');e&&e.focus()},60)
+}
+function apply(){
+  const bad=validity(S.draft);
+  if(bad.length){S.showErr=true;render();
+    const b=bad[0];let sel;
+    if(b.startsWith('p:')){S.ptab=b.slice(2);render();sel=`[data-f="pd-${b.slice(2)}-to"]`}
+    else{const id=b.slice(2);const c=find(+id).n;const ff=FIELDS[c.field];sel=ff.type==='enum'?`[data-f="c-${id}-field"]`:ff.type==='bool'?`[data-f="c-${id}-op"]`:ff.type==='text'?`[data-f="c-${id}-v"]`:`[data-f="c-${id}-v0"]`}
+    const el=$app.querySelector(sel);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.focus()}return}
+  if(!isDirty())return;
+  S.applied=clone(S.draft);closePanel(true);
+}
+function chipByKey(k){return chipsOf(S.draft).find(c=>c.key===k)}
+const exampleMap={
+  unread:()=>({...newCond('unread'),op:'is',value:true}),
+  noowner:()=>({...newCond('owner'),op:'in',value:['Sem responsável']}),
+  recent:()=>({...newCond('created'),op:'after',value:[addDays(TODAY,-7),'']}),
+};
+$app.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');
+  if(!el){if(S.pop&&!e.target.closest('.pop')){S.pop=null;S.search='';render()}return}
+  const a=el.dataset.act,id=+el.dataset.id,k=el.dataset.k,v=el.dataset.v;
+  if(S.pop&&!['pop','qopt','popclose','sclear','qclear'].includes(a)&&!e.target.closest('.pop')){S.pop=null;S.search=''}
+  switch(a){
+    case 'open':openPanel();return;
+    case 'close':closePanel();return;
+    case 'overlay':closePanel();return;
+    case 'stripclear':S.applied=emptyFilter();render();return;
+    case 'keep':S.confirm=null;break;
+    case 'discard':S.draft=clone(S.applied);closePanel(true);return;
+    case 'apply':apply();return;
+    case 'clearall':{const n=chipsOf(S.draft).length;if(n>=3){S.confirm='clear'}else if(n){undoable('Filtros removidos',()=>{S.draft=emptyFilter()})}break}
+    case 'clearok':S.confirm=null;undoable('Filtros removidos',()=>{S.draft=emptyFilter()});break;
+    case 'undo':S.draft=S.toast.undo;S.toast=null;clearTimeout(toastTimer);break;
+    case 'chiprm':{e.stopPropagation();const c=chipByKey(el.dataset.key);if(c)c.rm();break}
+    case 'chip':{const c=chipByKey(el.dataset.key);if(c){const t=$app.querySelector(`[data-f="${c.focus}"]`);if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.focus();return}}break}
+    case 'morechips':S.hideSummary=!S.hideSummary;break;
+    case 'pop':if(e.target.closest('[data-act="qclear"]')){S.draft.quick[k]=[];break}S.pop=S.pop===k?null:k;S.search='';break;
+    case 'qclear':S.draft.quick[k]=[];break;
+    case 'popclose':S.pop=null;S.search='';break;
+    case 'sclear':S.search='';break;
+    case 'qopt':{const arr=S.draft.quick[k];const i=arr.indexOf(v);i>=0?arr.splice(i,1):arr.push(v);break}
+    case 'ptab':S.ptab=k;S.lastShort=null;break;
+    case 'pclear':S.draft.period[S.ptab]={from:'',to:''};S.lastShort=null;break;
+    case 'short':{const n=el.dataset.n,p=S.draft.period[S.ptab];p.to=TODAY;p.from=n==='m'?TODAY.slice(0,8)+'01':addDays(TODAY,-+n);S.lastShort=S.ptab+el.dataset.l;break}
+    case 'gop':find(id).n.op=v;break;
+    case 'addc':find(id).n.children.push(newCond());S.pendingFocus=true;break;
+    case 'addg':find(id).n.children.push(newGroup([newCond()]));break;
+    case 'example':S.draft.root.children.push(exampleMap[v]());break;
+    case 'dup':{const {n,p}=find(id);const c=clone(n);c.id=uid++;p.children.splice(p.children.indexOf(n)+1,0,c);break}
+    case 'rmc':undoable('Condição removida',()=>removeNode(id));break;
+    case 'rmgroup':{const {n}=find(id);const cnt=allConds(n).length;if(cnt>=3&&!confirm(`Remover grupo com ${cnt} condições?`))return;undoable('Grupo removido',()=>removeNode(id));break}
+    case 'ungroup':{const {n,p}=find(id);const i=p.children.indexOf(n);p.children.splice(i,1,...n.children);break}
+    case 'cval':{const c=find(id).n,i=c.value.indexOf(v);i>=0?c.value.splice(i,1):c.value.push(v);break}
+    case 'cbool':find(id).n.value=v==='true';break;
+  }
+  render();
+  if(a==='addc'){const last=allConds(S.draft.root).pop();const t=$app.querySelector(`[data-f="c-${last.id}-field"]`);t&&t.focus()}
+});
+$app.addEventListener('input',e=>{
+  const el=e.target,a=el.dataset.actIn;if(!a)return;const id=+el.dataset.id;
+  const d=S.draft;
+  switch(a){
+    case 'search':S.search=el.value;break;
+    case 'pfrom':d.period[S.ptab].from=el.value;S.lastShort=null;break;
+    case 'pto':d.period[S.ptab].to=el.value;S.lastShort=null;break;
+    case 'ctext':find(id).n.value=el.value;break;
+    case 'cdate0':find(id).n.value[0]=el.value;break;
+    case 'cdate1':find(id).n.value[1]=el.value;break;
+    case 'cfield':{const {n,p}=find(id);const had=complete(n)&&n.op!=='isEmpty'&&n.op!=='isNotEmpty';const nc=newCond(el.value);nc.id=n.id;p.children[p.children.indexOf(n)]=nc;if(had)toast('Valor descartado',true);break}
+    case 'cop':{
+      const c=find(id).n,t=FIELDS[c.field].type,o=el.value;c.op=o;
+      if(o==='between'){c.value=['','']}
+      else if(t==='date'){c.value=[c.value[0]||'','']}
+      break}
+  }
+  render();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&S.open){
+    if(S.pop){S.pop=null;S.search='';render();e.stopPropagation();return}
+    closePanel();
+  }
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&S.open){e.preventDefault();apply()}
+  if((e.key==='f'||e.key==='F')&&!S.open&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&document.getElementById('proto').classList.contains('on')){e.preventDefault();openPanel()}
+});
+render();
+
+/* =========================================================
+   WIREFRAMES
+   ========================================================= */
+const W={
+  hd:(b)=>`<div class="w-hd"><div><small>CONSTRUTOR DE REGRAS</small><b>Filtros avançados</b>${b?`<span class="w-badge">${b}</span>`:''}</div><span class="w-x">×</span></div>`,
+  sum:(chips=[],cnt='',mu=[])=>`<div class="w-sum">${chips.length?chips.map(c=>`<span class="w-chip">${c} ×</span>`).join('')+mu.map(c=>`<span class="w-chip mu">${c}</span>`).join(''):'<em>Nenhum filtro ativo</em>'}<div class="w-cnt">${cnt}</div></div>`,
+  fld:(l,v='Todas',cls='')=>`<div class="w-f"><small>${l}</small><div class="w-in ${cls}"><span>${v}</span><span>▾</span></div></div>`,
+  quick:(a='Todas',b='Todos',c='Todas')=>`<div><div class="w-sec">Filtros rápidos</div><div class="w-g">${W.fld('Prioridade',a,a!=='Todas'?'f':'')}${W.fld('Responsável',b,b!=='Todos'?'f':'')}${W.fld('Feature',c,c!=='Todas'?'f':'')}</div></div>`,
+  per:(o={})=>`<div><div class="w-sec">Período ${o.clear?'<span style="float:right;text-transform:none;letter-spacing:0;color:#5b5bd6">Limpar</span>':''}</div>
+    <div class="w-seg"><span class="on">Criada${o.dot==='c'?' ●':''}</span><span>Atualizada${o.dot==='u'?' ●':''}</span></div>
+    <div style="margin:4px 0;display:flex;gap:3px">${['Hoje','7 dias','30 dias','Este mês'].map(s=>`<span class="w-chip" style="${o.sc===s?'background:#dde0ff;border-color:#5b5bd6':''}">${s}</span>`).join('')}</div>
+    <div class="w-g"><div class="w-f"><small>De</small><div class="w-in ${o.fe?'e':''}">${o.de||'dd/mm/aaaa'}</div></div><div class="w-f"><small>Até</small><div class="w-in ${o.fe?'e':''}">${o.ate||'dd/mm/aaaa'}</div>${o.fe?'<div class="w-err">⚠ Fim anterior ao início</div>':''}</div></div></div>`,
+  rules:(inner)=>`<div><div class="w-sec">Regras avançadas</div><div style="font-size:8.5px;color:#777;margin-bottom:3px">Combinadas com os filtros acima por E.</div>${inner}</div>`,
+  seg:(on='AND')=>`<div class="w-seg"><span class="${on==='AND'?'on':''}">Todas (E)</span><span class="${on==='OR'?'on':''}">Qualquer (OU)</span></div>`,
+  empty:`<div class="w-dash"><div>Nenhuma regra ainda. Comece por um exemplo:</div><div><span class="w-btn">Não lidos</span> <span class="w-btn">Sem responsável</span></div></div>`,
+  cond:(f='Prioridade',o='é um de',v='Alta ✕  Média ✕',e=false)=>`<div class="w-cond ${e?'e':''}"><div class="w-cr"><div class="w-in"><span>${f}</span><span>▾</span></div><div class="w-in"><span>${o}</span><span>▾</span></div><span>🗑</span></div><div class="w-in ${e?'e':''}">${v||'Selecione…'}</div>${e?'<div class="w-err">⚠ Condição incompleta</div>':''}</div>`,
+  cn:t=>`<div class="w-cn">${t}</div>`,
+  add:`<div style="display:flex;gap:4px"><span class="w-btn g">＋ Condição</span><span class="w-btn g">＋ Grupo</span></div>`,
+  foot:({l='Limpar tudo',lOff=false,cancel='Cancelar',apply='Aplicar',off=false,warn='',cf=''}={})=>`<div class="w-foot">${warn?`<div class="w-warn">⚠ ${warn}</div>`:''}${cf}<div class="r"><span class="w-btn g red ${lOff?'off':''}">${l}</span><div class="sp"><span class="w-btn">${cancel}</span><span class="w-btn p ${off?'off':''}">${apply}</span></div></div></div>`,
+  cfd:(t,a,b)=>`<div class="w-cf"><b>${t}</b><div class="sp"><span class="w-btn p">${a}</span><span class="w-btn red">${b}</span></div></div>`,
+  sheet:(parts,extra='')=>`<div class="ws">${parts}${extra}</div>`,
+  fr:(html,cap,cls='')=>`<div class="fr ${cls}">${html}<div class="cap">${cap}</div></div>`,
+  ar:(t,cls='')=>`<div class="arr ${cls}"><i>→</i>${t}</div>`,
+  app:(o={})=>`<div class="w-app"><div class="bar"><b>Tarefas</b><span class="w-btn">Filtros${o.n?` <span class="w-badge">${o.n}</span>`:''}</span></div>${o.strip?`<div class="st"><b>Filtros ativos: ${o.n}</b> · ${o.strip} <u style="float:right">Limpar</u></div>`:''}
+    ${o.empty?`<div class="em"><b>Nenhuma tarefa corresponde aos filtros</b><span>Tente remover um filtro ou ajustar o período.</span><div><span class="w-btn p">Ajustar filtros</span> <span class="w-btn">Limpar filtros</span></div></div>`:Array.from({length:o.rows||7},()=>'<div class="li"><i style="max-width:40px"></i><i></i><i style="max-width:50px"></i></div>').join('')}</div>`,
+  dim:(inner)=>inner,
+};
+const phone=(inner)=>`<div class="ws" style="min-height:360px;font-size:9.5px">${inner}</div>`;
+
+const FLOWS=[
+ {id:'f1',t:'1 · Abrir, editar e aplicar (caminho feliz)',m:'<b>Gatilho:</b> botão Filtros ou tecla F · <b>Resultado:</b> lista filtrada + faixa de filtros ativos',
+  fr:[
+   W.fr(W.app({}),'<b>Lista sem filtros.</b> Botão <i>Filtros</i> sem badge.'),
+   W.ar('clica em Filtros<br>(draft = cópia do aplicado)'),
+   W.fr(W.sheet(W.hd()+W.sum([],'12 tarefas')+`<div class="w-body">${W.quick()}${W.per()}${W.rules(W.empty+W.add)}</div>`+W.foot({lOff:true,cancel:'Fechar',off:true})),'<span class="n">1</span>Foco no 1º filtro, não no Fechar. <span class="n">2</span>Aplicar desabilitado (draft = aplicado). <span class="n">3</span>Limpar tudo desabilitado.'),
+   W.ar('escolhe<br>Prioridade: Alta'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta','Criada ≥ 10/12'],'<b>5 tarefas correspondem</b> · <span style="background:#fff4e0;padding:0 4px;border-radius:9px">Não aplicadas</span>')+`<div class="w-body">${W.quick('Alta')}${W.per({dot:'c',de:'10/12/2026',ate:'',clear:true,sc:'7 dias'})}${W.rules(W.empty+W.add)}</div>`+W.foot({apply:'Aplicar (2)'})),'<span class="n">1</span>Chips removíveis ao vivo. <span class="n">2</span>Contagem atualiza com debounce 300 ms. <span class="n">3</span>Selo “Não aplicadas”.'),
+   W.ar('Aplicar<br>(ou Ctrl+Enter)'),
+   W.fr(W.app({n:2,strip:'5 de 24 tarefas',rows:5}),'Painel fecha, foco volta ao botão Filtros. Faixa “Filtros ativos” com Limpar.'),
+  ]},
+ {id:'f2',t:'2 · Fechar sem aplicar (proteção contra perda)',m:'<b>Gatilhos:</b> ×, Cancelar, Esc, clique no overlay · <b>Regra:</b> nunca perder alteração em silêncio',
+  fr:[
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Responsável: Ana'],'<b>6 tarefas</b>')+`<div class="w-body">${W.quick('Todas','Ana')}${W.per()}</div>`+W.foot({apply:'Aplicar (1)'})),'Draft sujo.'),
+   W.ar('Esc / × / Cancelar<br>/ clique fora'),
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Responsável: Ana'],'<b>6 tarefas</b>')+`<div class="w-body">${W.quick('Todas','Ana')}${W.per()}</div>`+W.foot({apply:'Aplicar (1)',cf:W.cfd('Descartar alterações?','Continuar editando','Descartar')})),'<span class="n">1</span>Confirmação <b>inline no rodapé</b>, sem modal por cima do sheet. <span class="n">2</span>Foco em “Continuar editando”.'),
+   `<div style="align-self:center;display:grid;gap:30px;flex:0 0 130px"><div class="arr br" style="flex-basis:auto"><i>↗</i>Continuar editando<br>volta ao painel</div><div class="arr br" style="flex-basis:auto"><i>↘</i>Descartar<br>fecha, draft = aplicado</div></div>`,
+   W.fr(W.app({}),'Descartar: lista continua como estava. Foco no botão Filtros.'),
+  ]},
+ {id:'f3',t:'3 · Filtros rápidos: popover de seleção',m:'<b>Campos:</b> Prioridade, Responsável, Feature · multisseleção com busca sem acento',
+  fr:[
+   W.fr(W.sheet(W.hd()+W.sum([],'12 tarefas')+`<div class="w-body">${W.quick()}${W.per()}</div>`+W.foot({lOff:true,off:true})),'Campo fechado: placeholder cinza “Todos”.'),
+   W.ar('clica no campo'),
+   W.fr(W.sheet(W.hd()+W.sum([],'12 tarefas')+`<div class="w-body"><div><div class="w-sec">Filtros rápidos</div><div class="w-g">${W.fld('Prioridade','Todas')}<div class="w-f"><small>Responsável</small><div class="w-in f"><span>Todos</span><span>▴</span></div><div class="w-pop" style="margin-top:3px"><div class="w-in">🔍 Buscar opções…</div><div>☐ Sem responsável</div><div>☑ Ana</div><div>☑ Bruno</div><div>☐ Carla</div><div style="border-top:1px solid #ddd;display:flex;justify-content:space-between;color:#777">2 selecionados <u>Concluir</u></div></div></div></div></div></div>`+W.foot({lOff:true,off:true})),'<span class="n">1</span>Busca sem acento/caixa. <span class="n">2</span>“Sem responsável” fixo no topo. <span class="n">3</span>Esc fecha só o popover.'),
+   W.ar('Concluir /<br>clique fora'),
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Responsável: Ana, Bruno'],'<b>9 tarefas</b>')+`<div class="w-body">${W.quick('Todas','Ana, Bruno ×')}${W.per()}</div>`+W.foot({apply:'Aplicar (1)'})),'Valor no campo + chip. <span class="n">1</span>× no campo ou no chip volta a “Todos”.'),
+   W.ar('busca sem match',''),
+   W.fr(W.sheet(W.hd()+W.sum([],'')+`<div class="w-body"><div class="w-g"><div></div><div class="w-f"><div class="w-pop"><div class="w-in">🔍 zzz</div><div style="color:#777;text-align:center;padding:8px">Nenhuma opção encontrada.<br><u>Limpar busca</u></div></div></div></div></div>`),'Estado vazio da busca com atalho “Limpar busca”.'),
+  ]},
+ {id:'f4',t:'4 · Período: aba, atalhos e validação',m:'<b>Campos:</b> Criada / Atualizada (independentes) · atalhos · erro inline',
+  fr:[
+   W.fr(W.sheet(W.hd()+W.sum([],'12 tarefas')+`<div class="w-body">${W.per({})}</div>`+W.foot({lOff:true,off:true})),'Abas Criada | Atualizada; ● indica aba com valor.'),
+   W.ar('clica “30 dias”'),
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Criada 17/11–17/12'],'<b>18 tarefas</b>')+`<div class="w-body">${W.per({dot:'c',de:'17/11/2026',ate:'17/12/2026',sc:'30 dias',clear:true})}</div>`+W.foot({apply:'Aplicar (1)'})),'Atalho preenche De e Até e fica destacado. Editar à mão apaga o destaque.'),
+   W.ar('edita “Até”<br>para antes de “De”'),
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Criada 17/11–17/12'],'<b>18</b> · <span style="color:#b45309">desatualizada</span>')+`<div class="w-body">${W.per({dot:'c',de:'17/11/2026',ate:'01/11/2026',fe:true,clear:true})}</div>`+W.foot({apply:'Aplicar (1)',warn:'Complete as condições antes de aplicar'})),'<span class="n">1</span>Erro inline no campo. <span class="n">2</span>Contagem marcada como desatualizada. <span class="n">3</span>Aplicar bloqueado.'),
+   W.ar('troca p/ aba<br>Atualizada'),
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Criada 17/11–17/12'],'')+`<div class="w-body">${W.per({dot:'c'})}</div>`+W.foot({})),'Valor da outra aba é preservado (● em Criada). “Limpar período” limpa só a aba ativa.'),
+  ]},
+ {id:'f5',t:'5 · Regras avançadas: estado vazio → condição → grupo → remover/desfazer',m:'<b>Estrutura:</b> até 3 níveis · conector E/OU entre linhas · duplicar · desagrupar',
+  fr:[
+   W.fr(W.sheet(W.hd()+W.sum([],'12')+`<div class="w-body">${W.rules(`<div class="w-seg" style="margin-bottom:4px"><span class="on">Todas (E)</span><span>Qualquer (OU)</span></div>`+W.empty+W.add)}</div>`+W.foot({lOff:true,off:true})),'Estado vazio com <b>exemplos de 1 clique</b> em vez de texto morto.'),
+   W.ar('＋ Condição'),
+   W.fr(W.sheet(W.hd()+W.sum([],'12')+`<div class="w-body">${W.rules(W.seg()+W.cond('Prioridade','é um de','',false)+W.add)}</div>`+W.foot({off:true,lOff:true})),'Linha nova; foco no campo. Erro só aparece após blur ou ao tentar aplicar.'),
+   W.ar('escolhe valores,<br>＋ Condição, ＋ Grupo'),
+   W.fr(W.sheet(W.hd('3 ativos')+W.sum(['Prioridade: Alta','Título contém “login”','Não lidos: Sim'],'<b>2 tarefas</b>')+`<div class="w-body">${W.rules(W.seg()+W.cond('Prioridade','é um de','Alta ✕')+W.cn('E')+`<div class="w-gp"><div style="font-size:8.5px">Grupo · ${W.seg('OR')} <u style="float:right">Desagrupar · Remover</u></div>${W.cond('Título','contém','login')}${W.cn('OU')}${W.cond('Comentários não lidos','é','Sim')}</div>`+W.add)}</div>`+W.foot({apply:'Aplicar (3)'})),'<span class="n">1</span>Conector E/OU muda com o toggle do grupo. <span class="n">2</span>Subgrupo com barra lateral e fundo. <span class="n">3</span>No limite de nível, “＋ Grupo” fica desabilitado.'),
+   W.ar('🗑 em uma<br>condição'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta','Título contém “login”'],'<b>3 tarefas</b>')+`<div class="w-body">${W.rules(W.seg()+W.cond('Prioridade','é um de','Alta ✕')+W.cn('E')+`<div class="w-gp"><div style="font-size:8.5px">Grupo · ${W.seg('OR')}</div>${W.cond('Título','contém','login')}</div>`+W.add)}</div><div class="w-toast"><span>Condição removida</span><u>Desfazer</u></div>`+W.foot({apply:'Aplicar (2)'})),'<span class="n">1</span>Toast com Desfazer por 5 s. <span class="n">2</span>Grupo que fica sem condições some sozinho.'),
+  ]},
+ {id:'f6',t:'6 · Trocar campo e operador (conversão de valor)',m:'<b>Regra:</b> valor nunca fica com tipo errado · descarte avisado com Desfazer',
+  fr:[
+   W.fr(W.sheet(W.hd('1 ativo')+W.sum(['Prioridade: Alta'],'')+`<div class="w-body">${W.rules(W.cond('Prioridade','é um de','Alta ✕'))}</div>`),'Condição preenchida.'),
+   W.ar('troca Campo para<br>“Criada em”'),
+   W.fr(W.sheet(W.hd()+W.sum([],'')+`<div class="w-body">${W.rules(W.cond('Criada em','antes de','dd/mm/aaaa',true))}</div><div class="w-toast"><span>Valor descartado</span><u>Desfazer</u></div>`),'Operador e valor reiniciam com padrões do tipo. Toast Desfazer.'),
+   W.ar('operador<br>“entre”'),
+   W.fr(W.sheet(W.hd()+W.sum([],'')+`<div class="w-body">${W.rules(`<div class="w-cond e"><div class="w-cr"><div class="w-in"><span>Criada em</span><span>▾</span></div><div class="w-in"><span>entre</span><span>▾</span></div><span>🗑</span></div><div class="w-g"><div class="w-in e">De</div><div class="w-in e">Até</div></div></div>`)}</div>`),'<b>Entre</b> mostra dois campos. <b>Está vazio</b> esconde o valor. Voltar de lista para “é” mantém o 1º item.'),
+  ]},
+ {id:'f7',t:'7 · Aplicar com erro (foco na 1ª pendência)',m:'<b>Regra:</b> erro só aparece ao tentar aplicar/blur; botão leva o usuário ao problema',
+  fr:[
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta'],'<b>4 tarefas</b>')+`<div class="w-body">${W.quick('Alta')}${W.rules(W.seg()+W.cond('Prioridade','é um de','Alta ✕')+W.cn('E')+W.cond('Título','contém','',false)+W.add)}</div>`+W.foot({apply:'Aplicar (1)'})),'2ª condição vazia, sem erro visível ainda.'),
+   W.ar('Aplicar'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta'],'<b>4</b> · <span style="color:#b45309">desatualizada</span>')+`<div class="w-body">${W.quick('Alta')}${W.rules(W.seg()+W.cond('Prioridade','é um de','Alta ✕')+W.cn('E')+W.cond('Título','contém','',true)+W.add)}</div>`+W.foot({apply:'Aplicar (1)',warn:'Complete as condições antes de aplicar (1 pendente)'})),'<span class="n">1</span>Rola e foca a condição incompleta. <span class="n">2</span>Borda âmbar <b>+ ícone + texto</b> (cor não é o único sinal). <span class="n">3</span>Aviso fica acima dos botões, sem quebrar a linha.'),
+   W.ar('preenche valor'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta','Título contém “login”'],'<b>2 tarefas</b>')+`<div class="w-body">${W.rules(W.cond('Título','contém','login'))}</div>`+W.foot({apply:'Aplicar (2)'})),'Aviso some, contagem volta, Aplicar liberado.'),
+  ]},
+ {id:'f8',t:'8 · Limpar tudo',m:'<b>Regra:</b> até 2 filtros limpa na hora com Desfazer · 3 ou mais pede confirmação inline',
+  fr:[
+   W.fr(W.sheet(W.hd('5 ativos')+W.sum(['Prioridade: Alta','Resp.: Ana','Criada ≥ 10/12','Título contém…'],'<b>1</b>')+`<div class="w-body">${W.quick('Alta','Ana')}</div>`+W.foot({apply:'Aplicar (5)'})),'“Limpar tudo” só habilita com filtro ativo.'),
+   W.ar('Limpar tudo<br>(≥ 3 filtros)'),
+   W.fr(W.sheet(W.hd('5 ativos')+W.sum(['Prioridade: Alta','Resp.: Ana'],'<b>1</b>')+`<div class="w-body">${W.quick('Alta','Ana')}</div>`+W.foot({apply:'Aplicar (5)',cf:W.cfd('Remover 5 filtros?','Cancelar','Remover')})),'Confirmação inline. Limpar afeta <b>só o draft</b>.'),
+   W.ar('Remover'),
+   W.fr(W.sheet(W.hd()+W.sum([],'12 tarefas')+`<div class="w-body">${W.quick()}${W.per()}${W.rules(W.empty)}</div><div class="w-toast"><span>Filtros removidos</span><u>Desfazer</u></div>`+W.foot({lOff:true,apply:'Aplicar'})),'Draft zerado; <b>Aplicar</b> segue habilitado (draft ≠ aplicado). A lista só muda ao aplicar.'),
+   W.ar('Aplicar'),
+   W.fr(W.app({}),'Faixa de filtros ativos some. Atalho “Limpar” da faixa aplica direto, sem abrir o painel.'),
+  ]},
+ {id:'f9',t:'9 · Zero resultados',m:'<b>Regra:</b> avisar no painel antes de aplicar e oferecer saída depois',
+  fr:[
+   W.fr(W.sheet(W.hd('3 ativos')+W.sum(['Prioridade: Baixa','Resp.: Ana','Título contém “xyz”'],'<b style="color:#b45309">Nenhuma tarefa corresponde</b> · tente remover um filtro')+`<div class="w-body">${W.quick('Baixa','Ana')}</div>`+W.foot({apply:'Aplicar (3)'})),'Contagem em âmbar <b>com dica</b>. Aplicar continua permitido.'),
+   W.ar('Aplicar'),
+   W.fr(W.app({n:3,strip:'0 de 24 tarefas',empty:true}),'<span class="n">1</span>“Ajustar filtros” reabre o painel com o draft atual. <span class="n">2</span>“Limpar filtros” aplica vazio.'),
+  ]},
+ {id:'f10',t:'10 · Chips do resumo: ir ao controle, remover, +N',m:'<b>Regra:</b> corpo do chip navega · × remove só do draft · mais de 4 chips colapsam em +N',
+  fr:[
+   W.fr(W.sheet(W.hd('6 ativos')+W.sum(['Prioridade: Alta','Resp.: Ana','Feature: Filtros','Criada ≥ 10/12','<u>+2</u>'],'<b>1 tarefa</b>')+`<div class="w-body">${W.quick('Alta','Ana','Filtros')}${W.per({dot:'c',de:'10/12/2026'})}</div>`+W.foot({apply:'Aplicar (6)'})),'<span class="n">1</span>Corpo do chip rola até o controle e dá foco. <span class="n">2</span>× remove. <span class="n">3</span>+N expande/recolhe.'),
+   W.ar('× em<br>“Resp.: Ana”'),
+   W.fr(W.sheet(W.hd('5 ativos')+W.sum(['Prioridade: Alta','Feature: Filtros','Criada ≥ 10/12','…'],'<b>3 tarefas</b>')+`<div class="w-body">${W.quick('Alta','Todos','Filtros')}${W.per({dot:'c',de:'10/12/2026'})}</div>`+W.foot({apply:'Aplicar (5)'})),'Chip e valor do campo somem juntos; contagem recalcula.'),
+  ]},
+ {id:'f11',t:'11 · Filtros salvos (fase 2)',m:'<b>Presets de sistema</b> fixos · <b>do usuário</b> renomeáveis, duplicáveis, excluíveis, com padrão',
+  fr:[
+   W.fr(W.sheet(W.hd()+`<div class="w-sum"><span class="w-btn">Filtros salvos ▾</span></div><div class="w-body"><div class="w-pop"><div><b>Sistema</b></div><div>Minhas tarefas</div><div>Sem responsável</div><div>Atualizadas hoje</div><div style="border-top:1px solid #ddd"><b>Meus filtros</b></div><div>Alta prioridade · Ana ⋯</div><div style="border-top:1px solid #ddd">＋ Salvar filtro atual</div></div></div>`),'Menu no header. “⋯” abre renomear, duplicar, excluir, definir padrão.'),
+   W.ar('＋ Salvar filtro atual'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta','Resp.: Ana'],'')+`<div class="w-body"><div class="w-cond"><div class="w-f"><small>Nome do filtro</small><div class="w-in f">Alta prioridade · Ana</div></div><div class="w-err">Já existe um filtro com esse nome. Substituir?</div><div style="display:flex;gap:4px;justify-content:flex-end"><span class="w-btn">Cancelar</span><span class="w-btn p">Substituir</span></div></div></div>`),'Obrigatório, máx. 40 caracteres, único. Salva o <b>draft</b>.'),
+   W.ar('clica em um salvo'),
+   W.fr(W.sheet(W.hd('2 ativos')+`<div class="w-sum"><span class="w-chip">Alta prioridade · Ana</span><span class="w-chip" style="background:#fff4e0">modificado</span><div class="w-cnt"><b>4 tarefas</b></div></div><div class="w-body">${W.quick('Alta','Ana')}</div>`+W.foot({apply:'Aplicar (2)',cf:W.cfd('Substituir filtro atual?','Substituir','Cancelar').replace('btn red','btn')})),'Se o draft estava sujo, pergunta antes. Editar depois mostra <b>(modificado)</b>.'),
+  ]},
+ {id:'f12',t:'12 · Erros e casos extremos',m:'<b>Regra:</b> falha nunca bloqueia o resto do painel e nunca perde o draft',
+  fr:[
+   W.fr(W.sheet(W.hd()+W.sum([],'<span style="color:#b45309">Não foi possível contar</span>')+`<div class="w-body"><div><div class="w-sec">Filtros rápidos</div><div class="w-g"><div class="w-f"><small>Responsável</small><div class="w-in e"><span>Falha ao carregar</span></div><u style="font-size:9px">Tentar de novo</u></div>${W.fld('Feature','Carregando…')}</div></div></div>`+W.foot({})),'<span class="n">1</span>Opções com erro: select mostra falha + “Tentar de novo”. <span class="n">2</span>Contagem com erro não impede aplicar.'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta'],'')+`<div class="w-body"><div class="w-sum" style="padding:0;border:0"><span class="w-chip mu">Resp.: Fulano</span></div><div class="w-warn">Opção não existe mais. Remova o chip para continuar.</div>${W.rules(W.cond('Campo removido','—','',true))}</div>`+W.foot({apply:'Aplicar',off:true,warn:'1 condição aponta para campo indisponível'})),'<span class="n">1</span>Chip tachado: opção arquivada/removida. <span class="n">2</span>Campo removido do backend bloqueia aplicar até remover.'),
+   W.fr(W.sheet(W.hd('2 ativos')+W.sum(['Prioridade: Alta'],'')+`<div class="w-body">${W.quick('Alta')}</div>`+W.foot({apply:'Aplicar (2)',warn:'Não foi possível aplicar. <u>Tentar de novo</u>'})),'Falha de rede/sessão ao aplicar: erro inline no rodapé, <b>draft preservado</b>.'),
+   W.fr(W.sheet(W.hd('24 ativos')+W.sum(['…'],'')+`<div class="w-body"><div style="display:flex;justify-content:space-between;font-size:9px"><span>20+ condições</span><u>Recolher tudo</u></div><div class="w-cond"><div class="w-cr"><div style="grid-column:1/3">Prioridade é um de Alta, Média</div><span>▸</span></div></div><div class="w-cond"><div class="w-cr"><div style="grid-column:1/3">Título contém “login”</div><span>▸</span></div></div></div>`),'Muitas condições: recolher cada uma em linha de resumo.'),
+  ]},
+ {id:'f13',t:'13 · Mobile (< 640 px)',m:'<b>Layout:</b> tela cheia · rodapé fixo · popover vira bottom sheet · condição empilhada',
+  fr:[
+   W.fr(phone(W.hd('2 ativos')+`<div class="w-sum" style="flex-wrap:nowrap;overflow:hidden"><span class="w-chip">Prioridade: Alta ×</span><span class="w-chip">Resp.: Ana ×</span><span class="w-chip">+1</span></div><div class="w-body">${W.quick('Alta','Todos','Todas').replace('w-g','w-g" style="grid-template-columns:1fr')}</div>`+W.foot({apply:'Aplicar (2)'})),'Resumo em linha rolável horizontal. Campos em 1 coluna.','m'),
+   W.ar('toca no campo'),
+   W.fr(phone(`<div class="w-ov"></div><div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:10px 10px 0 0;padding:8px;display:grid;gap:4px;border-top:1.5px solid #7d849a"><div style="width:30px;height:3px;background:#bbb;border-radius:3px;justify-self:center"></div><div class="w-in">🔍 Buscar opções…</div><div>☑ Ana</div><div>☐ Bruno</div><div>☐ Carla</div><div style="display:flex;justify-content:space-between;color:#777">1 selecionado <span class="w-btn p">Concluir</span></div></div>`),'Popover vira <b>bottom sheet</b> com alvo de toque ≥ 44 px.','m'),
+   W.ar('abre regras'),
+   W.fr(phone(W.hd()+`<div class="w-body">${W.rules(`<div class="w-cond"><div class="w-in">Campo: Prioridade ▾</div><div class="w-in">Operador: é um de ▾</div><div class="w-in">Alta ✕</div><div style="text-align:right">⧉ 🗑</div></div>`+W.add)}</div>`+W.foot({apply:'Aplicar'})),'Condição empilhada: campo, operador, valor e ações em linhas. Rodapé respeita a área segura.','m'),
+  ]},
+ {id:'f14',t:'14 · Teclado e foco',m:'<b>Foco preso no sheet</b> · volta ao botão Filtros ao fechar · leitor de tela anuncia contagem',
+  fr:[
+   `<div class="fr" style="width:620px"><div class="w-cond" style="padding:10px;font-size:11px"><table style="font-size:11px"><tr><td><kbd>F</kbd></td><td>Abre o painel (fora de campos)</td></tr><tr><td><kbd>Esc</kbd></td><td>Fecha popover; segundo Esc fecha painel (com confirmação se sujo)</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Aplica (foca a 1ª pendência se inválido)</td></tr><tr><td><kbd>Tab</kbd></td><td>Header → resumo → rápidos → período → regras → rodapé</td></tr><tr><td><kbd>Enter</kbd>/<kbd>Space</kbd></td><td>No chip: vai ao controle · no × : remove</td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑↓</kbd></td><td>Reordena condição (fase 2)</td></tr></table></div><div class="cap"><span class="n">1</span><code>aria-live="polite"</code> na contagem · <span class="n">2</span><code>role="radiogroup"</code> nos toggles E/OU e Criada/Atualizada · <span class="n">3</span><code>fieldset/legend</code> por seção · <span class="n">4</span>Erro = ícone + texto + borda, nunca só cor.</div></div>`,
+  ]},
+];
+
+/* mapa geral */
+document.getElementById('map').innerHTML=[
+ '<span class="b">Abrir (draft = cópia)</span>','<span class="ar">→</span>',
+ '<span class="b">Editar: rápidos · período · regras</span>','<span class="ar">→</span>',
+ '<span class="b">Resumo + contagem</span>','<span class="ar">→</span>',
+ '<span class="b dc">Aplicar?</span>',
+ '<span class="ar">sim, válido →</span>','<span class="b">Grava, fecha, lista filtrada</span>','<span class="ar">→</span><span class="b dc">0 resultados?</span><span class="ar">→</span><span class="b">Ajustar / Limpar</span>',
+ '<span class="ar" style="flex-basis:100%;height:0"></span>',
+ '<span class="b dc">Aplicar inválido</span>','<span class="ar">→</span>','<span class="b">Aviso + foco na 1ª pendência</span>',
+ '<span class="b dc">Fechar sujo</span>','<span class="ar">→</span>','<span class="b">Confirmar: continuar / descartar</span>',
+ '<span class="b dc">Limpar tudo</span>','<span class="ar">→</span>','<span class="b">≥3: confirmar · &lt;3: desfazer</span>',
+].join('');
+document.getElementById('wnav').innerHTML=FLOWS.map(f=>`<a href="#${f.id}">${f.t.split(' · ')[0]} · ${f.t.split(' · ')[1].slice(0,28)}${f.t.split(' · ')[1].length>28?'…':''}</a>`).join('');
+document.getElementById('flows').innerHTML=FLOWS.map(f=>`<div class="flow" id="${f.id}"><h3>${f.t}</h3><div class="meta">${f.m}</div><div class="row">${f.fr.join('')}</div></div>`).join('');
+</script>
+</body>
+</html>
