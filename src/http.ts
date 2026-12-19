@@ -346,7 +346,7 @@ export function createApp(service: Service, origins: string[]) {
     if (existsSync(index)) { res.sendFile(index); return; }
     res.type('html').send(adminPage);
   };
-  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/files', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/audit', '/settings', '/help'], sendAdminApp);
+  app.get(['/admin', '/', '/projects', '/tasks', '/tasks/:taskId', '/files', '/report', '/dashboard', '/conversations', '/activity', '/activity/global', '/catalogs', '/catalogs/projects', '/catalogs/features', '/catalogs/tasks', '/catalogs/areas', '/catalogs/responsibles', '/audit', '/settings', '/help'], sendAdminApp);
   app.post('/admin/tasks/search', async (req, res, next) => {
     try {
       const actor = await authenticate(token(req.headers.authorization), 'human');

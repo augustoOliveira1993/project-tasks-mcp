@@ -1,15 +1,15 @@
-export type AppRoute = 'projects' | 'tasks' | 'task' | 'files' | 'dashboard' | 'globalDashboard' | 'conversations' | 'activity' | 'globalActivity' | 'catalogs' | 'catalogProjects' | 'catalogFeatures' | 'catalogTasks' | 'catalogAreas' | 'catalogResponsibles' | 'catalogConversationTypes' | 'audit' | 'settings' | 'help';
-export type AppTab = 'tasks' | 'files' | 'dashboard' | 'chat' | 'activity' | 'catalogs' | 'admin' | 'audit' | 'help';
+export type AppRoute = 'projects' | 'tasks' | 'task' | 'files' | 'report' | 'dashboard' | 'globalDashboard' | 'conversations' | 'activity' | 'globalActivity' | 'catalogs' | 'catalogProjects' | 'catalogFeatures' | 'catalogTasks' | 'catalogAreas' | 'catalogResponsibles' | 'catalogConversationTypes' | 'audit' | 'settings' | 'help';
+export type AppTab = 'tasks' | 'files' | 'report' | 'dashboard' | 'chat' | 'activity' | 'catalogs' | 'admin' | 'audit' | 'help';
 export type CatalogSection = 'projects' | 'features' | 'tasks' | 'responsibles' | 'conversationTypes';
 
 const routePaths: Record<Exclude<AppRoute, 'task'>, string> = {
-  projects: '/projects', tasks: '/tasks', files: '/files', dashboard: '/dashboard', globalDashboard: '/dashboard', conversations: '/conversations',
+  projects: '/projects', tasks: '/tasks', files: '/files', report: '/report', dashboard: '/dashboard', globalDashboard: '/dashboard', conversations: '/conversations',
   activity: '/activity', globalActivity: '/activity/global', catalogs: '/catalogs', catalogProjects: '/catalogs/projects', catalogFeatures: '/catalogs/features',
   catalogTasks: '/catalogs/tasks', catalogAreas: '/catalogs/areas', catalogResponsibles: '/catalogs/responsibles', catalogConversationTypes: '/catalogs/conversation-types', audit: '/audit', settings: '/settings', help: '/help'
 };
 
 const tabRoutes: Record<AppTab, AppRoute> = {
-  tasks: 'tasks', files: 'files', dashboard: 'dashboard', chat: 'conversations', activity: 'activity', catalogs: 'catalogs', admin: 'settings', audit: 'audit', help: 'help'
+  tasks: 'tasks', files: 'files', report: 'report', dashboard: 'dashboard', chat: 'conversations', activity: 'activity', catalogs: 'catalogs', admin: 'settings', audit: 'audit', help: 'help'
 };
 
 const taskPagePattern = /^\/tasks\/([^/]+)$/;

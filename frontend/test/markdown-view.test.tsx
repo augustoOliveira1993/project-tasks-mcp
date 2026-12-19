@@ -8,8 +8,8 @@ import { createServer } from 'vite';
 
 const vite = await createServer({ configFile: resolve(process.cwd(), 'frontend/vite.config.ts'), server: { middlewareMode: true }, appType: 'custom' });
 const [{ ProjectSummaryDialog }, { TaskSummaryPanel }, { MarkdownModeView }] = await Promise.all([
-  vite.ssrLoadModule('/src/components/projects/ProjectSummaryDialog.tsx'),
-  vite.ssrLoadModule('/src/components/tasks/TaskSummaryPanel.tsx'),
+  vite.ssrLoadModule('/src/features/projects/components/ProjectSummaryDialog.tsx'),
+  vite.ssrLoadModule('/src/features/tasks/components/TaskSummaryPanel.tsx'),
   vite.ssrLoadModule('/src/components/ui/MarkdownModeView.tsx')
 ]);
 after(async () => { await vite.close(); });
