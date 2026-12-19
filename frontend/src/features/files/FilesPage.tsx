@@ -8,6 +8,7 @@ import { notice } from '../../components/ui/classes';
 import { errorMessage, formatDate } from '../../lib/format';
 import { plural } from '../../lib/labels';
 import { FileDetails } from './FileDetails';
+import { FilesEmpty } from './FilesEmpty';
 import { FileActionsMenu, FileCard } from './FileGrid';
 import { countByGroup, FILE_GROUPS, filterFiles, formatSize, saveBlob, sortFiles, type FileSort } from './files-model';
 import { DeleteDialog, OrganizeDialog, PreviewDialog, RenameDialog, selectClass, UploadDialog, ZipDialog, type FeatureOption } from './FileDialogs';
@@ -121,6 +122,7 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
   const filtersActive = group !== 'all' || featureFilter !== 'all' || search.trim() !== '';
   const previewFiles = visible;
   const detail = all.find(file => file.id === detailId);
+  const isEmpty = files.isSuccess && !all.length;
   const openPreview = (file: ProjectFile) => setDialog({ kind: 'preview', index: previewFiles.findIndex(entry => entry.id === file.id) });
 
   return <section className="relative grid min-w-0 gap-4" aria-label="Arquivos do projeto" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }} onDrop={onDrop}>
@@ -129,36 +131,36 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
       <div><p className="mb-1.5 font-display text-[9px] leading-[normal] font-bold tracking-[.11em] text-[#7180d8] uppercase">Biblioteca</p>
         <h1 className="mb-1.5 font-display text-[length:clamp(21px,2vw,27px)] leading-[normal] font-extrabold tracking-[-.045em] text-foreground">Arquivos do projeto</h1>
         <p className="max-w-3xl text-ui-sm text-muted-strong">Spec, fluxos e telas de {projectName}. Vincule a uma feature para que as tarefas dela herdem os arquivos.</p></div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={!visible.length} onClick={() => downloadMany(visible, filtersActive ? 'Baixar arquivos filtrados' : 'Baixar todos os arquivos', slug(filtersActive && featureFilter !== 'all' && featureFilter !== 'none' ? featureName(featureFilter) ?? projectName : projectName))}>Baixar tudo (.zip)</Button>
-        <Button type="button" onClick={() => setDialog({ kind: 'upload', files: [] })}>+ Anexar arquivos</Button>
-      </div>
+      {!isEmpty && <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={!visible.length} onClick={() => downloadMany(visible, filtersActive ? 'Baixar arquivos filtrados' : 'Baixar todos os arquivos', slug(filtersActive && featureFilter !== 'all' && featureFilter !== 'none' ? featureName(featureFilter) ?? projectName : projectName))}>Baixar tudo (.zip)</Button>
+          <Button type="button" onClick={() => setDialog({ kind: 'upload', files: [] })}>+ Anexar arquivos</Button>
+        </div>}
     </div>
 
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="sr-only" htmlFor="files-search">Buscar por nome</label>
-      <Input id="files-search" className="min-h-10 flex-1 basis-60 rounded-lg" type="search" placeholder="Buscar por nome…" value={search} onChange={event => setSearch(event.currentTarget.value)} />
-      <label className="sr-only" htmlFor="files-feature-filter">Filtrar por feature</label>
-      <select id="files-feature-filter" className={toolbarSelect} value={featureFilter} onChange={event => setFeatureFilter(event.currentTarget.value)}>
-        <option value="all">Feature: todas</option>
-        <option value="none">Sem feature ({counts.none})</option>
-        {featureList.map(feature => <option key={feature._id} value={feature._id}>{feature.name}</option>)}
-      </select>
-      <label className="sr-only" htmlFor="files-sort">Ordenar</label>
-      <select id="files-sort" className={toolbarSelect} value={sort} onChange={event => setSort(event.currentTarget.value as FileSort)}>
-        <option value="recent">Mais recentes</option>
-        <option value="name">Nome</option>
-        <option value="size">Tamanho</option>
-      </select>
-      <div role="group" aria-label="Visualização" className="flex rounded-lg border border-line-strong bg-white p-0.5">
-        {([['grid', 'Grade'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`h-9 rounded-md px-3 text-ui-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === value ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600'}`} onClick={() => changeView(value)}>{label}</button>)}
-      </div>
-      {filtersActive && <Button type="button" variant="ghost" size="sm" onClick={() => { setGroup('all'); setFeatureFilter('all'); setSearch(''); }}>Limpar filtros</Button>}
-    </div>
+    {!isEmpty && <div className="flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="files-search">Buscar por nome</label>
+        <Input id="files-search" className="min-h-10 flex-1 basis-60 rounded-lg" type="search" placeholder="Buscar por nome…" value={search} onChange={event => setSearch(event.currentTarget.value)} />
+        <label className="sr-only" htmlFor="files-feature-filter">Filtrar por feature</label>
+        <select id="files-feature-filter" className={toolbarSelect} value={featureFilter} onChange={event => setFeatureFilter(event.currentTarget.value)}>
+          <option value="all">Feature: todas</option>
+          <option value="none">Sem feature ({counts.none})</option>
+          {featureList.map(feature => <option key={feature._id} value={feature._id}>{feature.name}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="files-sort">Ordenar</label>
+        <select id="files-sort" className={toolbarSelect} value={sort} onChange={event => setSort(event.currentTarget.value as FileSort)}>
+          <option value="recent">Mais recentes</option>
+          <option value="name">Nome</option>
+          <option value="size">Tamanho</option>
+        </select>
+        <div role="group" aria-label="Visualização" className="flex rounded-lg border border-line-strong bg-white p-0.5">
+          {([['grid', 'Grade'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`h-9 rounded-md px-3 text-ui-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === value ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600'}`} onClick={() => changeView(value)}>{label}</button>)}
+        </div>
+        {filtersActive && <Button type="button" variant="ghost" size="sm" onClick={() => { setGroup('all'); setFeatureFilter('all'); setSearch(''); }}>Limpar filtros</Button>}
+      </div>}
 
     {files.isPending ? <p className="text-ui-sm text-muted-strong" role="status">Carregando arquivos…</p>
       : files.isError ? <ErrorNotice error={files.error} onRetry={() => void files.refetch()} retrying={files.isFetching} title="Não foi possível carregar os arquivos" />
-        : !all.length ? <div className={emptyBox}><strong className="text-ink-2">Nenhum arquivo ainda</strong><span>Anexe a spec, os fluxos e as telas para a equipe e a IA usarem. Você também pode arrastar arquivos para esta página.</span><Button type="button" onClick={() => setDialog({ kind: 'upload', files: [] })}>Anexar primeiro arquivo</Button></div>
+        : !all.length ? <FilesEmpty onUpload={() => setDialog({ kind: 'upload', files: [] })} />
           : <div className="grid min-w-0 gap-3">
             <div role="group" aria-label="Filtros rápidos" className="flex flex-wrap gap-2">
               {([{ id: 'all' as const, label: 'Todos', dot: '' }, ...FILE_GROUPS]).filter(item => item.id === 'all' || item.id === group || counts[item.id] > 0).map(item => <button key={item.id} type="button" aria-pressed={group === item.id} className={`${chipBase} ${group === item.id ? chipOn : chipOff}`} onClick={() => setGroup(item.id)}>
