@@ -21,7 +21,7 @@ const labelClass = 'grid gap-1 text-ui-xs font-bold text-ink-2';
 const hintClass = 'text-ui-xs font-normal text-muted-strong';
 const rowBox = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-ui-sm border border-line px-3 py-2 max-[560px]:grid-cols-1';
 
-function FeatureSelect({ id, value, features, onChange, extra, disabled }: { id: string; value: string; features: FeatureOption[]; onChange: (value: string) => void; extra?: Array<{ value: string; label: string }>; disabled?: boolean }) {
+export function FeatureSelect({ id, value, features, onChange, extra, disabled }: { id: string; value: string; features: FeatureOption[]; onChange: (value: string) => void; extra?: Array<{ value: string; label: string }>; disabled?: boolean }) {
   return <select id={id} className={selectClass} value={value} disabled={disabled} onChange={event => onChange(event.currentTarget.value)}>
     {extra?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     {features.map(feature => <option key={feature._id} value={feature._id}>{feature.name}</option>)}
