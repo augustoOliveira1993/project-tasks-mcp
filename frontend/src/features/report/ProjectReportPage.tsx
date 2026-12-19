@@ -10,6 +10,8 @@ import { eyebrow } from '../../components/ui/classes';
 import { areaLabel, typeLabel } from '../../lib/labels';
 import { TaskStatusBadge } from '../tasks/components/TaskStatusBadge';
 import { statusLabels } from '../tasks/status';
+import { applyScope, audiences, comparePeriods, comparisonLines, defaultConfig, displayName, periodLabel, periodWindow, type ReportConfig } from './report-config';
+import { ReportConfigDialog } from './ReportConfigDialog';
 import { ReportExportDialog } from './ReportExportDialog';
 import { ReportPresentation } from './ReportPresentation';
 import { buildReport, filterReportTasks, formatGeneratedAt, groupReportTasks, headline, reportStatusOrder, typeOptions, type ReportFilters, type ReportGroupBy } from './report-model';
@@ -57,33 +59,41 @@ function Metric({ label, value, hint, tone = 'text-ink' }: { label: string; valu
   </div>;
 }
 
-function TaskRows({ tasks, empty, onOpenTask }: { tasks: Task[]; empty: string; onOpenTask: (task: Task) => void }) {
+function TaskRows({ tasks, empty, audience, onOpenTask }: { tasks: Task[]; empty: string; audience: ReportConfig['audience']; onOpenTask: (task: Task) => void }) {
   if (!tasks.length) return <p className="border-t border-line pt-3 text-ui-md text-muted-strong">{empty}</p>;
   return <ul>{tasks.map(task => <li key={task._id} className={row}>
-    <TaskLink taskId={task._id} name={task.name} onOpen={() => onOpenTask(task)}>{task.name}</TaskLink>
+    <TaskLink taskId={task._id} name={task.name} onOpen={() => onOpenTask(task)}>{displayName(task.name, audience)}</TaskLink>
     <Badge variant="muted">{typeLabel(task.type ?? 'feature')}</Badge>
   </li>)}</ul>;
 }
 
-function Overview({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (task: Task) => void }) {
-  const report = buildReport(tasks);
+function Overview({ tasks, config, onOpenTask }: { tasks: Task[]; config: ReportConfig; onOpenTask: (task: Task) => void }) {
+  const now = Date.now();
+  const report = buildReport(tasks, now, periodWindow(config, now));
+  const comparison = comparePeriods(tasks, config, now);
+  const { sections, audience } = config;
   const { counts } = report;
   return <div className="grid gap-4">
-    <section className="rounded-xl border border-[#cfd4f7] bg-accent p-5" aria-labelledby="report-headline">
+    {sections.summary && <section className="rounded-xl border border-[#cfd4f7] bg-accent p-5" aria-labelledby="report-headline">
       <h2 id="report-headline" className={eyebrow}>EM UMA FRASE</h2>
       <p className="font-display text-ui-xl font-bold">{headline(report)}</p>
-    </section>
+    </section>}
 
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
+    {comparison && <section className={card} aria-labelledby="report-compare">
+      <h2 id="report-compare" className={`${cardTitle} mb-3`}>Comparação com o período anterior</h2>
+      <ul>{comparisonLines(comparison).map(line => <li key={line} className={row}>{line}</li>)}</ul>
+    </section>}
+
+    {sections.indicators && <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
       <Metric label="Conclusão" value={`${report.percent}%`} hint={`${report.completed} de ${report.scope} tarefas`} tone="text-tone-green" />
       <Metric label="Pendentes" value={counts.pendente} hint="ainda não iniciadas" />
       <Metric label="Em execução" value={counts.em_execucao} hint="em andamento agora" tone="text-tone-blue" />
       <Metric label="Em revisão" value={counts.em_revisao} hint="aguardando aprovação" tone="text-tone-amber" />
       <Metric label="Bloqueadas" value={counts.bloqueada} hint={counts.bloqueada ? 'com impedimento' : 'nenhum impedimento'} tone={counts.bloqueada ? 'text-tone-red' : 'text-ink'} />
-    </div>
+    </div>}
 
-    <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-      <section className={card} aria-labelledby="report-areas">
+    <div className={`grid gap-4 ${sections.indicators && sections.risks ? 'xl:grid-cols-[3fr_2fr]' : ''}`}>
+      {sections.indicators && <section className={card} aria-labelledby="report-areas">
         <h2 id="report-areas" className={cardTitle}>Progresso por área</h2>
         <p className={`${cardHint} mb-4`}>Cada barra representa todas as tarefas da área, sem as canceladas.</p>
         {report.areas.map(area => <div key={area.key} className="mb-4">
@@ -98,9 +108,9 @@ function Overview({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (task: Tas
         <ul className="flex flex-wrap gap-4 text-ui-sm text-muted-strong">
           {segments.map(item => <li key={item.status} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2.5 rounded-sm ${item.color}`} />{statusLabels[item.status]}</li>)}
         </ul>
-      </section>
+      </section>}
 
-      <section className={card} aria-labelledby="report-attention">
+      {sections.risks && <section className={card} aria-labelledby="report-attention">
         <h2 id="report-attention" className={cardTitle}>Atenção</h2>
         <p className={`${cardHint} mb-3`}>O que pede decisão.</p>
         <ul>
@@ -110,20 +120,20 @@ function Overview({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (task: Tas
           {report.openWithoutDue > 0 && <li className={row}><span>{report.openWithoutDue} em aberto sem prazo planejado</span></li>}
           {!counts.bloqueada && !counts.em_revisao && !report.overdue.length && !report.openWithoutDue && <li className={row}>Nada exige atenção no momento.</li>}
         </ul>
-      </section>
+      </section>}
     </div>
 
-    <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-      <section className={card} aria-labelledby="report-delivered">
+    <div className={`grid gap-4 ${sections.deliveries && sections.next ? 'xl:grid-cols-[3fr_2fr]' : ''}`}>
+      {sections.deliveries && <section className={card} aria-labelledby="report-delivered">
         <h2 id="report-delivered" className={cardTitle}>Entregas</h2>
-        <p className={`${cardHint} mb-3`}>Concluídas atualizadas mais recentemente.</p>
-        <TaskRows tasks={report.delivered.slice(0, 6)} empty="Nenhuma tarefa concluída ainda." onOpenTask={onOpenTask} />
-      </section>
-      <section className={card} aria-labelledby="report-next">
+        <p className={`${cardHint} mb-3`}>{config.period === 'all' ? 'Concluídas atualizadas mais recentemente.' : `${periodLabel(config)}, pela última atualização.`}</p>
+        <TaskRows tasks={report.delivered.slice(0, config.period === 'all' ? 6 : 15)} audience={audience} empty={config.period === 'all' ? 'Nenhuma tarefa concluída ainda.' : 'Nenhuma tarefa concluída neste período.'} onOpenTask={onOpenTask} />
+      </section>}
+      {sections.next && <section className={card} aria-labelledby="report-next">
         <h2 id="report-next" className={cardTitle}>Próximas na fila</h2>
         <p className={`${cardHint} mb-3`}>Em execução primeiro, depois por prioridade.</p>
-        <TaskRows tasks={report.upNext.slice(0, 5)} empty="Não há tarefas na fila." onOpenTask={onOpenTask} />
-      </section>
+        <TaskRows tasks={report.upNext.slice(0, 5)} audience={audience} empty="Não há tarefas na fila." onOpenTask={onOpenTask} />
+      </section>}
     </div>
   </div>;
 }
@@ -184,6 +194,10 @@ export function ProjectReportPage({ token, nonce, projectId, projectName, tasks,
   const [view, setView] = useState<ReportView>(initialView);
   const [exporting, setExporting] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
+  const [config, setConfig] = useState<ReportConfig>(defaultConfig);
+  const scoped = applyScope(tasks, config);
+  const areas = [...new Set(tasks.map(task => task.area).filter((area): area is string => Boolean(area)))];
   // Só os nomes das features; o agrupamento continua funcionando se a consulta falhar.
   const features = useQuery({
     queryKey: ['report-features', nonce, projectId],
@@ -195,12 +209,13 @@ export function ProjectReportPage({ token, nonce, projectId, projectName, tasks,
       <div>
         <p className={eyebrow}>RELATÓRIO DO PROJETO</p>
         <h1 id="report-title" className="mb-1 font-display text-[length:clamp(21px,2vw,27px)] font-extrabold tracking-[-.045em]">{projectName}</h1>
-        {!isPending && !isError && <p className="text-ui-sm text-muted-strong">{tasks.length} tarefa(s){updatedAt ? ` · dados de ${formatGeneratedAt(updatedAt)}` : ''} · todo o histórico, sem arquivadas</p>}
+        {!isPending && !isError && <p className="text-ui-sm text-muted-strong">{scoped.length} tarefa(s){updatedAt ? ` · dados de ${formatGeneratedAt(updatedAt)}` : ''} · {periodLabel(config).toLowerCase()}, sem arquivadas · público: {audiences.find(item => item.value === config.audience)!.label.toLowerCase()}{config.featureId ? ` · ${featureNames.get(config.featureId) ?? 'feature'}` : ''}{config.area ? ` · ${areaLabel(config.area)}` : ''}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>
+        <Button variant="outline" onClick={() => setConfiguring(true)} disabled={isPending || isError}>Configurar</Button>
         <Button variant="outline" onClick={onShowMarkdown}>Ver em Markdown</Button>
-        <Button variant="outline" onClick={() => setPresenting(true)} disabled={isPending || isError || !tasks.length}>Apresentar</Button>
+        <Button variant="outline" onClick={() => setPresenting(true)} disabled={isPending || isError || !scoped.length}>Apresentar</Button>
         <Button onClick={() => setExporting(true)} disabled={isPending || isError}>Exportar</Button>
       </div>
     </header>
@@ -209,9 +224,10 @@ export function ProjectReportPage({ token, nonce, projectId, projectName, tasks,
     </div>
     {isPending ? <SkeletonRows rows={6} label="Gerando relatório…" />
       : isError ? <ErrorNotice error={error} onRetry={onRefresh} retrying={refreshing} title="Não foi possível gerar o relatório" />
-        : view === 'overview' ? <Overview tasks={tasks} onOpenTask={onOpenTask} />
-          : <TaskList tasks={tasks} featureNames={featureNames} onOpenTask={onOpenTask} />}
-    {presenting && <ReportPresentation tasks={tasks} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames }} onClose={() => setPresenting(false)} />}
-    {exporting && <ReportExportDialog tasks={tasks} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames }} onClose={() => setExporting(false)} />}
+        : view === 'overview' ? <Overview tasks={scoped} config={config} onOpenTask={onOpenTask} />
+          : <TaskList tasks={scoped} featureNames={featureNames} onOpenTask={onOpenTask} />}
+    {configuring && <ReportConfigDialog config={config} areas={areas} features={features.data ?? []} onClose={() => setConfiguring(false)} onApply={next => { setConfig(next); setConfiguring(false); }} />}
+    {presenting && <ReportPresentation tasks={scoped} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames, config }} onClose={() => setPresenting(false)} />}
+    {exporting && <ReportExportDialog tasks={scoped} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames, config }} onClose={() => setExporting(false)} />}
   </section>;
 }

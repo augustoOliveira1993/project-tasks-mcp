@@ -1,6 +1,7 @@
 import type { Task } from '../../api';
 import { areaLabel, typeLabel, personName } from '../../lib/labels';
 import { statusLabels } from '../tasks/status';
+import { inWindow, type ReportWindow } from './report-config';
 
 export type ReportGroupBy = 'status' | 'area' | 'feature' | 'responsible';
 export type ReportFilters = { search: string; status: string; area: string; type: string };
@@ -26,7 +27,7 @@ export function progressOf(tasks: Task[]) {
   return { counts, scope, completed: counts.concluida, percent: percent(counts.concluida, scope) };
 }
 
-export function buildReport(tasks: Task[], now = Date.now()) {
+export function buildReport(tasks: Task[], now = Date.now(), window: ReportWindow = { start: null, end: null }) {
   const overall = progressOf(tasks);
   const areas = [...new Set(tasks.map(task => task.area ?? ''))]
     .map(area => ({ key: area, label: areaLabel(area), ...progressOf(tasks.filter(task => (task.area ?? '') === area)) }))
@@ -40,12 +41,24 @@ export function buildReport(tasks: Task[], now = Date.now()) {
     remaining: open.length,
     overdue: open.filter(task => task.plannedDueAt && time(task.plannedDueAt) < now),
     openWithoutDue: open.filter(task => !task.plannedDueAt).length,
-    delivered: tasks.filter(task => task.status === 'concluida').sort((left, right) => time(right.updatedAt) - time(left.updatedAt)),
+    delivered: tasks.filter(task => task.status === 'concluida' && inWindow(task.updatedAt, window)).sort((left, right) => time(right.updatedAt) - time(left.updatedAt)),
     upNext: tasks.filter(task => task.status === 'em_execucao' || task.status === 'pendente')
       .sort((left, right) => Number(right.status === 'em_execucao') - Number(left.status === 'em_execucao')
         || (left.priority ?? 99) - (right.priority ?? 99)
         || time(left.createdAt) - time(right.createdAt))
   };
+}
+
+const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+export function attentionItems(report: ReturnType<typeof buildReport>) {
+  const { counts } = report;
+  return [
+    counts.bloqueada && `${counted(counts.bloqueada, 'tarefa bloqueada', 'tarefas bloqueadas')} para destravar`,
+    counts.em_revisao && `${counted(counts.em_revisao, 'tarefa aguardando', 'tarefas aguardando')} revisão`,
+    report.overdue.length && `${counted(report.overdue.length, 'tarefa', 'tarefas')} com prazo vencido`,
+    report.openWithoutDue && `${counted(report.openWithoutDue, 'tarefa em aberto', 'tarefas em aberto')} sem prazo planejado`
+  ].filter((item): item is string => Boolean(item));
 }
 
 export function headline(report: ReturnType<typeof buildReport>) {

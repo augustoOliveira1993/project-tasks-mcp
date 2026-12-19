@@ -4,20 +4,20 @@ import type { Task } from '../../api';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { copyToClipboard } from '../../lib/clipboard';
-import { areaLabel, typeLabel } from '../../lib/labels';
-import { statusLabels } from '../tasks/status';
-import { reportCsv, reportFileName, reportMarkdown, type ReportMeta } from './report-export';
-import { buildReport, formatGeneratedAt, groupReportTasks, headline } from './report-model';
+import { reportContent, reportCsv, reportFileName, reportMarkdown, reportPptxSlides, type ReportMeta } from './report-export';
+import { buildPptx } from './report-pptx';
+import { formatGeneratedAt } from './report-model';
 import { usePrint } from './use-print';
 
-type Format = 'pdf' | 'markdown' | 'csv';
+type Format = 'pdf' | 'pptx' | 'markdown' | 'csv';
 const formats: Array<{ value: Format; title: string; hint: string; action: string }> = [
   { value: 'pdf', title: 'PDF', hint: 'Para enviar ou imprimir. Escolha "Salvar como PDF" na janela de impressão.', action: 'Gerar PDF' },
+  { value: 'pptx', title: 'Apresentação (PPTX)', hint: 'Slides com texto editável.', action: 'Baixar PPTX' },
   { value: 'markdown', title: 'Markdown', hint: 'Para colar em documentos, issues ou chat.', action: 'Baixar Markdown' },
   { value: 'csv', title: 'CSV', hint: 'Todas as tarefas em uma planilha.', action: 'Baixar CSV' }
 ];
 
-function download(content: string, fileName: string, type: string) {
+function download(content: string | Blob, fileName: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
@@ -35,35 +35,35 @@ function PrintSection({ title, items, empty }: { title: string; items: string[];
 
 /** Versão para papel: só aparece na impressão (ver `.print-report` em styles.css). */
 export function PrintReport({ tasks, meta, includeAll }: { tasks: Task[]; meta: ReportMeta; includeAll: boolean }) {
-  const report = buildReport(tasks, meta.generatedAt);
+  const content = reportContent(tasks, meta, includeAll);
   return <article className="print-report text-[10.5pt] text-ink">
     <header className="border-b-2 border-ink pb-3">
       <h1 className="text-[18pt] font-extrabold">{meta.projectName} — Relatório do projeto</h1>
-      <p className="text-muted-strong">Dados de {formatGeneratedAt(meta.generatedAt)} · todo o histórico, sem arquivadas</p>
+      <p className="text-muted-strong">Dados de {formatGeneratedAt(meta.generatedAt)} · {content.period.toLowerCase()}, sem arquivadas</p>
     </header>
-    <p className="my-5 text-[13pt] font-bold">{headline(report)}</p>
-    <dl className="grid grid-cols-5 gap-2">
-      {[['Conclusão', `${report.percent}%`], ['Pendentes', report.counts.pendente], ['Em execução', report.counts.em_execucao], ['Em revisão', report.counts.em_revisao], ['Bloqueadas', report.counts.bloqueada]].map(([label, value]) =>
-        <div key={label} className="rounded-ui-md border border-line-strong p-2"><dt className="text-muted-strong">{label}</dt><dd className="text-[18pt] font-extrabold">{value}</dd></div>)}
-    </dl>
-    <PrintSection title="Progresso por área" empty="Sem tarefas." items={report.areas.map(area => `${area.label}: ${area.completed} de ${area.scope} (${area.percent}%)`)} />
-    <PrintSection title="Entregas recentes" empty="Nenhuma tarefa concluída ainda." items={report.delivered.slice(0, 6).map(task => task.name)} />
-    <PrintSection title="Próximas na fila" empty="Não há tarefas na fila." items={report.upNext.slice(0, 5).map(task => task.name)} />
-    {includeAll && groupReportTasks(tasks, 'status', meta.featureNames).map(group => <PrintSection key={group.key} title={`${statusLabels[group.key] ?? group.key} (${group.tasks.length})`} empty=""
-      items={group.tasks.map(task => `${task.name} — ${typeLabel(task.type ?? 'feature')}, ${areaLabel(task.area)}`)} />)}
+    {content.headline && <p className="my-5 text-[13pt] font-bold">{content.headline}</p>}
+    {content.blocks.map(block => <PrintSection key={block.title} title={block.title} items={block.items} empty={block.empty} />)}
+    {content.groups.map(group => <PrintSection key={group.title} title={group.title} items={group.items} empty="" />)}
   </article>;
 }
 
 export function ReportExportDialog({ tasks, meta, onClose }: { tasks: Task[]; meta: ReportMeta; onClose: () => void }) {
   const [format, setFormat] = useState<Format>('pdf');
-  const [includeAll, setIncludeAll] = useState(false);
+  const [includeAll, setIncludeAll] = useState(meta.config?.sections.tasks ?? false);
   const [printing, setPrinting] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   usePrint(printing, reportFileName(meta), () => setPrinting(false));
 
+  async function downloadPptx() {
+    setFeedback('');
+    try { download(await buildPptx(reportPptxSlides(tasks, meta, includeAll)), reportFileName(meta, 'pptx'), 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); }
+    catch { setFeedback('Não foi possível gerar o PPTX.'); }
+  }
+
   function run() {
     if (format === 'pdf') setPrinting(true);
+    else if (format === 'pptx') void downloadPptx();
     else if (format === 'markdown') download(reportMarkdown(tasks, meta, includeAll), reportFileName(meta, 'md'), 'text/markdown;charset=utf-8');
     else download(reportCsv(tasks, meta), reportFileName(meta, 'csv'), 'text/csv;charset=utf-8');
   }

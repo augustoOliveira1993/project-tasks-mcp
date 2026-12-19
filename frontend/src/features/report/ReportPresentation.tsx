@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import type { Task } from '../../api';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog';
 import { reportFileName, type ReportMeta } from './report-export';
-import { buildReport, formatGeneratedAt } from './report-model';
+import { comparePeriods, comparisonLines, defaultConfig, displayName, periodWindow } from './report-config';
+import { attentionItems, buildReport, formatGeneratedAt } from './report-model';
 import { usePrint } from './use-print';
 
 const width = 1280;
@@ -30,49 +31,56 @@ function Column({ title, items, empty }: { title: string; items: string[]; empty
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export function buildSlides(tasks: Task[], meta: ReportMeta) {
-  const report = buildReport(tasks, meta.generatedAt);
+  const config = meta.config ?? defaultConfig;
+  const { sections } = config;
+  const report = buildReport(tasks, meta.generatedAt, periodWindow(config, meta.generatedAt));
+  const comparison = comparePeriods(tasks, config, meta.generatedAt);
+  const name = (task: Task) => displayName(task.name, config.audience);
   const { counts } = report;
   const areas = report.areas.slice(0, 5);
   const mostOpen = [...report.areas].sort((left, right) => (right.scope - right.completed) - (left.scope - left.completed))[0];
-  const attention = [
-    counts.bloqueada && `${plural(counts.bloqueada, 'tarefa bloqueada', 'tarefas bloqueadas')} para destravar`,
-    counts.em_revisao && `${plural(counts.em_revisao, 'tarefa aguardando', 'tarefas aguardando')} revisão`,
-    report.overdue.length && `${plural(report.overdue.length, 'tarefa', 'tarefas')} com prazo vencido`,
-    report.openWithoutDue && `${plural(report.openWithoutDue, 'tarefa em aberto', 'tarefas em aberto')} sem prazo planejado`
-  ].filter((item): item is string => Boolean(item));
-  const footer = (page: number) => `${meta.projectName} · dados de ${formatGeneratedAt(meta.generatedAt)} · ${page} de 4`;
+  const showDeliveries = sections.deliveries && (config.audience === 'client' || config.period !== 'all');
+  const total = 1 + (sections.indicators ? 2 : 0) + (showDeliveries ? 1 : 0) + (sections.next || sections.risks ? 1 : 0);
+  let page = 1;
+  const footer = () => `${meta.projectName} · dados de ${formatGeneratedAt(meta.generatedAt)} · ${page++} de ${total}`;
   const big = (value: number, label: string, tone = 'text-ink') => <div className="flex-1 border-t-4 border-line pt-4">
     <p className={`font-display text-[88px] leading-none font-extrabold tabular-nums ${tone}`}>{value}</p>
     <p className="mt-2 text-[22px] text-muted-strong">{label}</p>
   </div>;
 
   return [
-    <Slide key="cover" kicker="RELATÓRIO DE RESULTADOS" title={meta.projectName} footer={footer(1)} dark>
+    <Slide key="cover" kicker="RELATÓRIO DE RESULTADOS" title={meta.projectName} footer={footer()} dark>
       <p className="font-display text-[120px] leading-none font-extrabold text-[#aab4ff]">{report.percent}%</p>
       <p className="mt-4 text-[28px] text-[#c3cad8]">do escopo concluído · {report.completed} de {report.scope} tarefas</p>
     </Slide>,
-    <Slide key="results" kicker="RESULTADOS" title={`${plural(report.completed, 'entrega concluída', 'entregas concluídas')}; ${plural(report.remaining, 'ainda em aberto', 'ainda em aberto')}`} footer={footer(2)}>
+    sections.indicators && <Slide key="results" kicker="RESULTADOS" title={`${plural(report.completed, 'entrega concluída', 'entregas concluídas')}; ${plural(report.remaining, 'ainda em aberto', 'ainda em aberto')}`} footer={footer()}>
       <div className="flex gap-10">
         {big(counts.concluida, 'Concluídas', 'text-tone-green')}
         {big(counts.em_revisao + counts.em_execucao, 'Em andamento ou revisão', 'text-tone-amber')}
         {big(counts.bloqueada, 'Bloqueadas', counts.bloqueada ? 'text-tone-red' : 'text-ink')}
         {big(counts.pendente, 'Pendentes')}
       </div>
+      {comparison && <p className="mt-10 text-[20px] text-muted-strong">{comparisonLines(comparison).join(' · ')}</p>}
     </Slide>,
-    <Slide key="areas" kicker="PROGRESSO POR ÁREA" title={mostOpen && report.remaining ? `${mostOpen.label} concentra o trabalho restante` : 'Situação por área'} footer={footer(3)}>
+    sections.indicators && <Slide key="areas" kicker="PROGRESSO POR ÁREA" title={mostOpen && report.remaining ? `${mostOpen.label} concentra o trabalho restante` : 'Situação por área'} footer={footer()}>
       {areas.map(area => <div key={area.key} className="mb-6">
         <div className="mb-2 flex justify-between text-[20px]"><strong>{area.label}</strong><span className="tabular-nums text-muted-strong">{area.completed} de {area.scope} · {area.percent}%</span></div>
         <div className="h-5 overflow-hidden rounded-full bg-[#e3e7ef]"><div className="h-full bg-[#197c5b]" style={{ width: `${area.percent}%` }} /></div>
       </div>)}
       <p className="text-[16px] text-muted-strong">{report.areas.length > areas.length ? `Mostrando as ${areas.length} maiores de ${report.areas.length} áreas. ` : ''}Barra verde: parte concluída.</p>
     </Slide>,
-    <Slide key="next" kicker="O QUE VEM AGORA" title="Próximos passos e pontos de atenção" footer={footer(4)}>
+    showDeliveries && <Slide key="deliveries" kicker="ENTREGAS" title={config.period === 'all' ? 'Entregas recentes' : 'Entregas do período'} footer={footer()}>
+      <ul>{report.delivered.slice(0, 7).map(task => <li key={task._id} className="line-clamp-1 border-t border-line py-3 text-[20px]">{name(task)}</li>)}</ul>
+      {!report.delivered.length && <p className="text-[20px] text-muted-strong">Nenhuma tarefa concluída neste período.</p>}
+      {report.delivered.length > 7 && <p className="text-[16px] text-muted-strong">Mais {report.delivered.length - 7} no relatório completo.</p>}
+    </Slide>,
+    (sections.next || sections.risks) && <Slide key="next" kicker="O QUE VEM AGORA" title={sections.risks ? (sections.next ? 'Próximos passos e pontos de atenção' : 'Pontos de atenção') : 'Próximos passos'} footer={footer()}>
       <div className="flex gap-12">
-        <Column title="Próximos passos" items={report.upNext.slice(0, 4).map(task => task.name)} empty="Não há tarefas na fila." />
-        <Column title="Pontos de atenção" items={attention} empty="Nada exige atenção no momento." />
+        {sections.next && <Column title="Próximos passos" items={report.upNext.slice(0, 4).map(name)} empty="Não há tarefas na fila." />}
+        {sections.risks && <Column title="Pontos de atenção" items={attentionItems(report)} empty="Nada exige atenção no momento." />}
       </div>
     </Slide>
-  ];
+  ].filter((slide): slide is Exclude<typeof slide, false> => slide !== false);
 }
 
 /** Maior escala em que o slide 16:9 cabe na janela, descontando a barra de controles. */
