@@ -114,9 +114,9 @@ export function UploadDialog({ token, projectId, features, existing, initialFile
         </li>)}
       </ul>}
       <DialogFooter className="items-center">
-        <span className={`${hintClass} mr-auto`} role="status">{drafts.length ? `${toSend.length} de ${drafts.length} ${plural(drafts.length, 'arquivo será enviado', 'arquivos serão enviados')}${blocked ? ` · ${blocked} com erro` : ''}${failed ? ` · ${failed} falhou` : ''}` : 'Nenhum arquivo escolhido.'}</span>
+        <span className={`${hintClass} mr-auto`} role="status">{drafts.length ? `${toSend.length} de ${plural(drafts.length, 'arquivo será enviado', 'arquivos serão enviados')}${blocked ? ` · ${blocked} com erro` : ''}${failed ? ` · ${failed} falhou` : ''}` : 'Nenhum arquivo escolhido.'}</span>
         <Button type="button" variant="outline" disabled={sending} onClick={close}>{allDone ? 'Fechar' : 'Cancelar'}</Button>
-        {!allDone && <Button type="button" disabled={!toSend.length || sending} onClick={() => void send()}>{sending ? 'Enviando…' : failed ? `Tentar de novo (${toSend.length})` : `Enviar ${toSend.length || ''} ${plural(toSend.length, 'arquivo', 'arquivos')}`.replace('  ', ' ')}</Button>}
+        {!allDone && <Button type="button" disabled={!toSend.length || sending} onClick={() => void send()}>{sending ? 'Enviando…' : failed ? `Tentar de novo (${toSend.length})` : `Enviar ${toSend.length ? plural(toSend.length, 'arquivo', 'arquivos') : 'arquivos'}`}</Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>;
@@ -142,7 +142,7 @@ export function OrganizeDialog({ token, projectId, files, features, close, onDon
         ...(group !== 'keep' ? { group: group as ProjectFileGroup } : {}),
         ...(feature !== 'keep' ? { featureId: feature === 'none' ? null : feature } : {})
       });
-      onDone(`${files.length} ${plural(files.length, 'arquivo atualizado', 'arquivos atualizados')}.`, async () => {
+      onDone(`${plural(files.length, 'arquivo atualizado', 'arquivos atualizados')}.`, async () => {
         for (const item of before) await updateProjectFile(token, projectId, item.id, { group: item.group, featureId: item.featureId });
       });
     } catch (cause) { setError(errorMessage(cause)); setSaving(false); }
@@ -150,12 +150,12 @@ export function OrganizeDialog({ token, projectId, files, features, close, onDon
 
   return <Dialog open onOpenChange={open => { if (!open && !saving) close(); }}>
     <DialogContent className="max-w-md">
-      <DialogHeader><DialogTitle>Organizar {files.length} {plural(files.length, 'arquivo', 'arquivos')}</DialogTitle><DialogDescription className="break-words">{files.slice(0, 3).map(file => file.name).join(', ')}{files.length > 3 ? ` e mais ${files.length - 3}` : ''}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Organizar {plural(files.length, 'arquivo', 'arquivos')}</DialogTitle><DialogDescription className="break-words">{files.slice(0, 3).map(file => file.name).join(', ')}{files.length > 3 ? ` e mais ${files.length - 3}` : ''}</DialogDescription></DialogHeader>
       <label className={labelClass} htmlFor="organize-group">Grupo<GroupSelect id="organize-group" label="Grupo" value={group} onChange={setGroup} extra={[{ value: 'keep', label: 'Manter como está' }]} /></label>
       <label className={labelClass} htmlFor="organize-feature">Feature<FeatureSelect id="organize-feature" value={feature} features={features} onChange={setFeature} extra={[{ value: 'keep', label: 'Manter como está' }, { value: 'none', label: 'Sem feature' }]} /><span className={hintClass}>As tarefas da feature passam a ver estes arquivos.</span></label>
       {feature !== 'keep' && feature !== 'none' && <p className={notice.info}>Os arquivos ficarão vinculados a “{featureName}”.</p>}
       {error && <p className={notice.error} role="alert">{error}</p>}
-      <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={close}>Cancelar</Button><Button type="button" disabled={!changes || saving} onClick={() => void apply()}>{saving ? 'Aplicando…' : `Aplicar a ${files.length} ${plural(files.length, 'arquivo', 'arquivos')}`}</Button></DialogFooter>
+      <DialogFooter><Button type="button" variant="outline" disabled={saving} onClick={close}>Cancelar</Button><Button type="button" disabled={!changes || saving} onClick={() => void apply()}>{saving ? 'Aplicando…' : `Aplicar a ${plural(files.length, 'arquivo', 'arquivos')}`}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
@@ -241,13 +241,13 @@ export function ZipDialog({ token, projectId, files, title, archiveName, close, 
     try {
       const blob = await downloadProjectFilesZip(token, projectId, { ids: files.map(file => file.id), folders, name: archiveName });
       saveBlob(blob, `${archiveName}.zip`);
-      onDone(`${files.length} ${plural(files.length, 'arquivo baixado', 'arquivos baixados')} em ${archiveName}.zip (${formatSize(blob.size)}).`);
+      onDone(`${plural(files.length, 'arquivo baixado', 'arquivos baixados')} em ${archiveName}.zip (${formatSize(blob.size)}).`);
     } catch (cause) { setError(errorMessage(cause)); setBusy(false); }
   }
 
   return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
     <DialogContent className="max-w-lg">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{files.length} {plural(files.length, 'arquivo', 'arquivos')} · {formatSize(total)} no total</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{plural(files.length, 'arquivo', 'arquivos')} · {formatSize(total)} no total</DialogDescription></DialogHeader>
       <div className="grid gap-1 rounded-ui-sm border border-line">
         <div className="border-b border-line bg-[#f8f9fc] px-3 py-1.5 text-ui-xs font-bold text-ink-2">{archiveName}.zip</div>
         <ul className="m-0 max-h-[220px] list-none overflow-y-auto p-0" aria-label="Estrutura do pacote">{structure.map((name, index) => <li key={index} className="border-b border-line px-3 py-1.5 font-mono text-ui-xs wrap-anywhere last:border-b-0">{name}</li>)}</ul>

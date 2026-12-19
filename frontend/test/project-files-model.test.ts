@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectFile } from '../src/api.js';
-import { countByGroup, createDraft, draftsToSend, filterFiles, formatSize, previewKindFor, suggestGroup, zipPreview } from '../src/features/files/files-model.js';
+import { countByGroup, createDraft, draftsToSend, filterFiles, formatSize, previewKindFor, sortFiles, suggestGroup, zipPreview } from '../src/features/files/files-model.js';
 import { pathForRoute, routeFromPath, tabForRoute } from '../src/route-state.js';
 
 const file = (name: string, group: ProjectFile['group'], featureId: string | null = null): ProjectFile => ({ id: name, name, contentType: 'text/plain', size: 10, createdAt: '2026-12-01T00:00:00Z', group, featureId, uploadedBy: null });
@@ -52,4 +52,15 @@ test('rota /files existe e pertence à aba Arquivos', () => {
   assert.equal(routeFromPath('/files'), 'files');
   assert.equal(pathForRoute('files'), '/files');
   assert.equal(tabForRoute('files'), 'files');
+});
+
+test('ordena por data, nome e tamanho sem alterar a lista original', () => {
+  const list = [
+    { ...file('tela-10.png', 'screens'), size: 5, createdAt: '2026-12-01T00:00:00Z' },
+    { ...file('tela-2.png', 'screens'), size: 50, createdAt: '2026-12-03T00:00:00Z' }
+  ];
+  assert.deepEqual(sortFiles(list, 'recent').map(item => item.name), ['tela-2.png', 'tela-10.png']);
+  assert.deepEqual(sortFiles(list, 'name').map(item => item.name), ['tela-2.png', 'tela-10.png']);
+  assert.deepEqual(sortFiles(list, 'size').map(item => item.name), ['tela-2.png', 'tela-10.png']);
+  assert.equal(list[0].name, 'tela-10.png');
 });

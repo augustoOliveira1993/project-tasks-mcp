@@ -7,11 +7,14 @@ import { ErrorNotice } from '../../components/ui/ErrorNotice';
 import { buttonSecondarySmall, notice } from '../../components/ui/classes';
 import { errorMessage, formatDate } from '../../lib/format';
 import { plural } from '../../lib/labels';
-import { countByGroup, FILE_GROUPS, filterFiles, formatSize, saveBlob } from './files-model';
+import { countByGroup, FILE_GROUPS, filterFiles, formatSize, saveBlob, sortFiles, type FileSort } from './files-model';
 import { DeleteDialog, OrganizeDialog, PreviewDialog, RenameDialog, selectClass, UploadDialog, ZipDialog, type FeatureOption } from './FileDialogs';
 
 const emptyBox = 'grid justify-items-start gap-2 rounded-ui-md border border-dashed border-line-strong bg-[#fbfcff] px-4 py-5 text-ui-sm text-muted-strong';
-const facetBase = 'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-ui-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const chipBase = 'inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-ui-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const chipOn = 'border-[#cfd4f7] bg-indigo-50 text-indigo-700';
+const chipOff = 'border-line-strong bg-white text-slate-600 hover:bg-[#f6f7fb]';
+const toolbarSelect = `${selectClass} h-10! w-auto max-w-[260px]`;
 
 type Dialogs =
   | { kind: 'upload'; files: File[] }
@@ -34,6 +37,7 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
   const [group, setGroup] = useState<ProjectFileGroup | 'all'>('all');
   const [featureFilter, setFeatureFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<FileSort>('recent');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<ProjectFileGroup>>(new Set());
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -47,7 +51,7 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
   const featureName = useCallback((id: string | null) => featureList.find(item => item._id === id)?.name ?? (id ? 'Feature removida' : null), [featureList]);
   const all = files.data ?? [];
   const counts = useMemo(() => countByGroup(all), [all]);
-  const visible = useMemo(() => filterFiles(all, { group, featureId: featureFilter, search }), [all, group, featureFilter, search]);
+  const visible = useMemo(() => sortFiles(filterFiles(all, { group, featureId: featureFilter, search }), sort), [all, group, featureFilter, search, sort]);
   const selectedFiles = visible.filter(file => selected.has(file.id));
   const selectedHidden = [...selected].filter(id => !visible.some(file => file.id === id)).length;
 
@@ -98,12 +102,18 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
 
     <div className="flex flex-wrap items-center gap-2">
       <label className="sr-only" htmlFor="files-search">Buscar por nome</label>
-      <Input id="files-search" className="max-w-sm flex-1" type="search" placeholder="Buscar por nome…" value={search} onChange={event => setSearch(event.currentTarget.value)} />
+      <Input id="files-search" className="min-h-10 flex-1 basis-60 rounded-lg" type="search" placeholder="Buscar por nome…" value={search} onChange={event => setSearch(event.currentTarget.value)} />
       <label className="sr-only" htmlFor="files-feature-filter">Filtrar por feature</label>
-      <select id="files-feature-filter" className={`${selectClass} w-auto max-w-[260px]`} value={featureFilter} onChange={event => setFeatureFilter(event.currentTarget.value)}>
+      <select id="files-feature-filter" className={toolbarSelect} value={featureFilter} onChange={event => setFeatureFilter(event.currentTarget.value)}>
         <option value="all">Feature: todas</option>
         <option value="none">Sem feature ({counts.none})</option>
         {featureList.map(feature => <option key={feature._id} value={feature._id}>{feature.name}</option>)}
+      </select>
+      <label className="sr-only" htmlFor="files-sort">Ordenar</label>
+      <select id="files-sort" className={toolbarSelect} value={sort} onChange={event => setSort(event.currentTarget.value as FileSort)}>
+        <option value="recent">Mais recentes</option>
+        <option value="name">Nome</option>
+        <option value="size">Tamanho</option>
       </select>
       {filtersActive && <Button type="button" variant="ghost" size="sm" onClick={() => { setGroup('all'); setFeatureFilter('all'); setSearch(''); }}>Limpar filtros</Button>}
     </div>
@@ -111,18 +121,20 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
     {files.isPending ? <p className="text-ui-sm text-muted-strong" role="status">Carregando arquivos…</p>
       : files.isError ? <ErrorNotice error={files.error} onRetry={() => void files.refetch()} retrying={files.isFetching} title="Não foi possível carregar os arquivos" />
         : !all.length ? <div className={emptyBox}><strong className="text-ink-2">Nenhum arquivo ainda</strong><span>Anexe a spec, os fluxos e as telas para a equipe e a IA usarem. Você também pode arrastar arquivos para esta página.</span><Button type="button" onClick={() => setDialog({ kind: 'upload', files: [] })}>Anexar primeiro arquivo</Button></div>
-          : <div className="grid min-w-0 grid-cols-[190px_minmax(0,1fr)] gap-4 max-[820px]:grid-cols-1">
-            <nav aria-label="Grupos" className="grid content-start gap-0.5">
-              {([{ id: 'all' as const, label: 'Todos', dot: '' }, ...FILE_GROUPS]).map(item => <button key={item.id} type="button" aria-pressed={group === item.id} className={`${facetBase} ${group === item.id ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-[#f6f7fb]'}`} onClick={() => setGroup(item.id)}>
-                <span className="flex items-center gap-2">{item.dot && <span className={`size-2.5 rounded-full ${item.dot}`} aria-hidden="true" />}{item.label}</span><span className="tabular-nums text-muted-strong">{counts[item.id]}</span>
+          : <div className="grid min-w-0 gap-3">
+            <div role="group" aria-label="Filtros rápidos" className="flex flex-wrap gap-2">
+              {([{ id: 'all' as const, label: 'Todos', dot: '' }, ...FILE_GROUPS]).filter(item => item.id === 'all' || item.id === group || counts[item.id] > 0).map(item => <button key={item.id} type="button" aria-pressed={group === item.id} className={`${chipBase} ${group === item.id ? chipOn : chipOff}`} onClick={() => setGroup(item.id)}>
+                {item.dot && <span className={`size-2.5 rounded-full ${item.dot}`} aria-hidden="true" />}{item.label}<span className="tabular-nums text-muted-strong">{counts[item.id]}</span>
               </button>)}
-              <button type="button" className={`${facetBase} mt-2 text-[#9a5b00] hover:bg-[#fdf0d8]`} aria-pressed={featureFilter === 'none'} onClick={() => setFeatureFilter(featureFilter === 'none' ? 'all' : 'none')}><span>Sem feature</span><span className="tabular-nums">{counts.none}</span></button>
-            </nav>
+              {(counts.none > 0 || featureFilter === 'none') && <button type="button" aria-pressed={featureFilter === 'none'} className={`${chipBase} ${featureFilter === 'none' ? chipOn : chipOff}`} onClick={() => setFeatureFilter(featureFilter === 'none' ? 'all' : 'none')}>
+                <span className="size-2.5 rounded-full bg-[#d99a2b]" aria-hidden="true" />Sem feature<span className="tabular-nums text-muted-strong">{counts.none}</span>
+              </button>}
+            </div>
 
             <div className="grid min-w-0 content-start gap-3">
               {selected.size > 0 && <div className="flex flex-wrap items-center gap-2 rounded-ui-sm border border-primary bg-[#eef1ff] px-3 py-2 text-ui-sm" role="region" aria-label="Ações em lote">
-                <strong>{selected.size} {plural(selected.size, 'selecionado', 'selecionados')}</strong>{selectedHidden > 0 && <span className="text-ui-xs text-muted-strong">({selectedHidden} fora do filtro atual)</span>}
-                <Button type="button" variant="outline" size="sm" disabled={!selectedFiles.length} onClick={() => downloadMany(selectedFiles, `Baixar ${selectedFiles.length} ${plural(selectedFiles.length, 'arquivo', 'arquivos')}`, slug(projectName))}>⤓ Baixar (.zip)</Button>
+                <strong>{plural(selected.size, 'selecionado', 'selecionados')}</strong>{selectedHidden > 0 && <span className="text-ui-xs text-muted-strong">({selectedHidden} fora do filtro atual)</span>}
+                <Button type="button" variant="outline" size="sm" disabled={!selectedFiles.length} onClick={() => downloadMany(selectedFiles, `Baixar ${plural(selectedFiles.length, 'arquivo', 'arquivos')}`, slug(projectName))}>⤓ Baixar (.zip)</Button>
                 <Button type="button" variant="outline" size="sm" disabled={!selectedFiles.length} onClick={() => setDialog({ kind: 'organize', files: selectedFiles })}>Organizar…</Button>
                 <Button type="button" variant="outline" size="sm" className="text-tone-red" disabled={!selectedFiles.length} onClick={() => setDialog({ kind: 'delete', files: selectedFiles })}>Excluir</Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Limpar</Button>
@@ -150,7 +162,8 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
                         <div className="grid min-w-0 gap-0.5">
                           <button type="button" className="justify-self-start text-left font-mono text-ui-sm font-semibold wrap-anywhere text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setDialog({ kind: 'preview', index: previewFiles.findIndex(entry => entry.id === file.id) })}>{file.name}</button>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ui-xs text-muted-strong">{formatSize(file.size)} · {formatDate(file.createdAt)}{file.uploadedBy ? ` · ${file.uploadedBy}` : ''}
-                            <span className={`rounded-full px-2 py-0.5 font-bold ${linked ? 'bg-[#e2f4ea] text-[#1f7a4d]' : 'bg-[#fdf0d8] text-[#9a5b00]'}`}>{linked ? `Feature: ${linked}` : 'Sem feature'}</span></span>
+                            {linked ? <span className="rounded-full bg-[#e2f4ea] px-2 py-0.5 font-bold text-[#1f7a4d]">Feature: {linked}</span>
+                              : <button type="button" className="min-h-7 rounded-full border border-dashed border-[#d8a24a] bg-[#fdf0d8] px-2.5 font-bold text-[#8a5200] hover:border-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Vincular ${file.name} a uma feature`} onClick={() => setDialog({ kind: 'organize', files: [file] })}>+ Vincular feature</button>}</span>
                         </div>
                         <div className="flex flex-wrap justify-end gap-1.5 max-[640px]:col-span-2 max-[640px]:justify-start">
                           <Button type="button" className={buttonSecondarySmall} aria-label={`Baixar ${file.name}`} onClick={() => void downloadOne(file)}>⤓ Baixar</Button>
@@ -171,7 +184,7 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
     </div>}
 
     {dialog?.kind === 'upload' && <UploadDialog token={token} projectId={projectId} features={featureList} existing={all} initialFiles={dialog.files} defaultFeatureId={featureFilter !== 'all' && featureFilter !== 'none' ? featureFilter : ''} close={() => setDialog(null)}
-      onFinished={uploaded => { if (uploaded) { void refresh(); notify(`${uploaded} ${plural(uploaded, 'arquivo enviado', 'arquivos enviados')}.`, 'success'); } }} />}
+      onFinished={uploaded => { if (uploaded) { void refresh(); notify(`${plural(uploaded, 'arquivo enviado', 'arquivos enviados')}.`, 'success'); } }} />}
     {dialog?.kind === 'organize' && <OrganizeDialog token={token} projectId={projectId} files={dialog.files} features={featureList} close={() => setDialog(null)}
       onDone={(message, run) => { setDialog(null); setSelected(new Set()); void refresh(); showUndo(message, run); }} />}
     {dialog?.kind === 'rename' && <RenameDialog token={token} projectId={projectId} file={dialog.file} close={() => setDialog(null)} onDone={message => { setDialog(null); void refresh(); notify(message, 'success'); }} />}

@@ -79,6 +79,14 @@ export function filterFiles(files: ProjectFile[], options: { group: ProjectFileG
   });
 }
 
+export type FileSort = 'recent' | 'name' | 'size';
+
+export function sortFiles(files: ProjectFile[], sort: FileSort): ProjectFile[] {
+  return [...files].sort((left, right) => sort === 'name' ? left.name.localeCompare(right.name, 'pt-BR', { numeric: true })
+    : sort === 'size' ? right.size - left.size
+      : right.createdAt.localeCompare(left.createdAt));
+}
+
 export function countByGroup(files: ProjectFile[]): Record<ProjectFileGroup | 'all' | 'none', number> {
   const counts = { all: files.length, none: 0, documents: 0, flows: 0, screens: 0, other: 0 };
   for (const file of files) { counts[file.group]++; if (!file.featureId) counts.none++; }

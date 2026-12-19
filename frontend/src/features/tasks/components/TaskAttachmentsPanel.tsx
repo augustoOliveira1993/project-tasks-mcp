@@ -361,7 +361,7 @@ export function TaskAttachmentsPanel({ token, nonce, projectId, taskId, onAttach
     setIsUploading(false);
     setUploadErrors(errors);
     if (uploaded) {
-      setUploadMessage(`${uploaded} ${plural(uploaded, 'arquivo enviado', 'arquivos enviados')}.`);
+      setUploadMessage(`${plural(uploaded, 'arquivo enviado', 'arquivos enviados')}.`);
       await queryClient.invalidateQueries({ queryKey });
     }
   }
