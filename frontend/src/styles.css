@@ -158,3 +158,12 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Exportação do relatório em PDF: na impressão, só a versão para papel fica visível. */
+.print-report { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body.printing-report { background: #fff; min-height: 0; height: auto; overflow: visible; }
+  body.printing-report > :not(.print-report) { display: none !important; }
+  body.printing-report > .print-report { display: block; }
+}

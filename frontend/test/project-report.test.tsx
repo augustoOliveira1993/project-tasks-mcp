@@ -7,10 +7,12 @@ import { resolve } from 'node:path';
 import { createServer } from 'vite';
 
 const vite = await createServer({ configFile: resolve(process.cwd(), 'frontend/vite.config.ts'), server: { middlewareMode: true }, appType: 'custom' });
-const [model, { ProjectReportPage }, routes] = await Promise.all([
+const [model, { ProjectReportPage }, routes, exporter, { PrintReport }] = await Promise.all([
   vite.ssrLoadModule('/src/features/report/report-model.ts'),
   vite.ssrLoadModule('/src/features/report/ProjectReportPage.tsx'),
-  vite.ssrLoadModule('/src/route-state.ts')
+  vite.ssrLoadModule('/src/route-state.ts'),
+  vite.ssrLoadModule('/src/features/report/report-export.ts'),
+  vite.ssrLoadModule('/src/features/report/ReportExportDialog.tsx')
 ]);
 after(async () => { await vite.close(); });
 
@@ -61,4 +63,31 @@ test('estados de carregamento e erro substituem o conteúdo', () => {
 test('o relatório tem rota própria', () => {
   assert.equal(routes.routeFromPath('/report'), 'report');
   assert.equal(routes.tabForRoute('report'), 'report');
+});
+
+const meta = { projectName: 'Corpus Motel — Ação', generatedAt: now, featureNames: new Map() };
+
+test('CSV neutraliza fórmulas e escapa aspas', () => {
+  const csv = exporter.reportCsv([task('9', 'pendente', { name: '=HYPERLINK("x")' })], meta);
+  assert.ok(csv.startsWith('\uFEFF"Tarefa";"Status"'));
+  assert.ok(csv.includes('"\'=HYPERLINK(""x"")"'));
+});
+
+test('Markdown escapa o nome e só lista tudo quando pedido', () => {
+  const list = [task('9', 'cancelada', { name: '<img> [link](x)' })];
+  assert.doesNotMatch(exporter.reportMarkdown(list, meta, false), /## Todas as tarefas/);
+  const full = exporter.reportMarkdown(list, meta, true);
+  assert.match(full, /## Todas as tarefas/);
+  assert.ok(full.includes('\\<img\\> \\[link\\](x)'));
+});
+
+test('nome do arquivo não tem acentos nem espaços', () => {
+  assert.match(exporter.reportFileName(meta, 'csv'), /^relatorio-corpus-motel-acao-2026-0[12]-\d\d\.csv$/);
+});
+
+test('versão para impressão inclui o anexo apenas quando pedido', () => {
+  const print = (includeAll: boolean) => renderToStaticMarkup(createElement(PrintReport, { tasks, meta, includeAll }));
+  assert.match(print(false), /Progresso por área/);
+  assert.doesNotMatch(print(false), /Cancelada \(1\)/);
+  assert.match(print(true), /Cancelada \(1\)/);
 });
