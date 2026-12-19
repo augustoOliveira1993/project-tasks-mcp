@@ -79,6 +79,18 @@ export function filterFiles(files: ProjectFile[], options: { group: ProjectFileG
   });
 }
 
+/** Imagens grandes ficam sem miniatura para não baixar megabytes só para listar. */
+export const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
+
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+export function hasThumbnail(file: Pick<ProjectFile, 'name' | 'contentType' | 'size'>): boolean {
+  return file.size <= MAX_THUMBNAIL_BYTES && previewKindFor(file) === 'image';
+}
+
 export type FileSort = 'recent' | 'name' | 'size';
 
 export function sortFiles(files: ProjectFile[], sort: FileSort): ProjectFile[] {

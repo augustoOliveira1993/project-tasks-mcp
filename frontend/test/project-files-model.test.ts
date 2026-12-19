@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectFile } from '../src/api.js';
-import { countByGroup, createDraft, draftsToSend, filterFiles, formatSize, previewKindFor, sortFiles, suggestGroup, zipPreview } from '../src/features/files/files-model.js';
+import { countByGroup, createDraft, draftsToSend, filterFiles, formatSize, hasThumbnail, previewKindFor, sortFiles, suggestGroup, zipPreview } from '../src/features/files/files-model.js';
 import { pathForRoute, routeFromPath, tabForRoute } from '../src/route-state.js';
 
 const file = (name: string, group: ProjectFile['group'], featureId: string | null = null): ProjectFile => ({ id: name, name, contentType: 'text/plain', size: 10, createdAt: '2026-12-01T00:00:00Z', group, featureId, uploadedBy: null });
@@ -63,4 +63,12 @@ test('ordena por data, nome e tamanho sem alterar a lista original', () => {
   assert.deepEqual(sortFiles(list, 'name').map(item => item.name), ['tela-2.png', 'tela-10.png']);
   assert.deepEqual(sortFiles(list, 'size').map(item => item.name), ['tela-2.png', 'tela-10.png']);
   assert.equal(list[0].name, 'tela-10.png');
+});
+
+test('miniatura só para imagens pequenas', () => {
+  const image = { name: 'tela.PNG', contentType: 'image/png', size: 1024 };
+  assert.equal(hasThumbnail(image), true);
+  assert.equal(hasThumbnail({ ...image, size: 6 * 1024 * 1024 }), false);
+  assert.equal(hasThumbnail({ name: 'fluxo.svg', contentType: 'image/svg+xml', size: 10 }), false);
+  assert.equal(hasThumbnail({ name: 'spec.md', contentType: 'text/markdown', size: 10 }), false);
 });

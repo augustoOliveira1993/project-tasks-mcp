@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../components/ui/ErrorNotice';
 import { buttonSecondarySmall, notice } from '../../components/ui/classes';
 import { errorMessage, formatDate } from '../../lib/format';
 import { plural } from '../../lib/labels';
+import { FileCard } from './FileGrid';
 import { countByGroup, FILE_GROUPS, filterFiles, formatSize, saveBlob, sortFiles, type FileSort } from './files-model';
 import { DeleteDialog, OrganizeDialog, PreviewDialog, RenameDialog, selectClass, UploadDialog, ZipDialog, type FeatureOption } from './FileDialogs';
 
@@ -15,6 +16,8 @@ const chipBase = 'inline-flex min-h-10 items-center gap-2 rounded-full border px
 const chipOn = 'border-[#cfd4f7] bg-indigo-50 text-indigo-700';
 const chipOff = 'border-line-strong bg-white text-slate-600 hover:bg-[#f6f7fb]';
 const toolbarSelect = `${selectClass} h-10! w-auto max-w-[260px]`;
+
+const viewKey = 'project-tasks.files-view';
 
 type Dialogs =
   | { kind: 'upload'; files: File[] }
@@ -38,6 +41,7 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
   const [featureFilter, setFeatureFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<FileSort>('recent');
+  const [view, setView] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<ProjectFileGroup>>(new Set());
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -63,6 +67,17 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
     clearTimeout(undoTimer.current);
     setUndo({ message, run });
     undoTimer.current = setTimeout(() => setUndo(null), 8000);
+  }
+
+  function changeView(next: 'grid' | 'list') {
+    setView(next);
+    try { localStorage.setItem(viewKey, next); } catch { /* preferência vale só nesta sessão */ }
+  }
+
+  function featureBadge(file: ProjectFile) {
+    const linked = featureName(file.featureId);
+    return linked ? <span className="rounded-full bg-[#e2f4ea] px-2 py-0.5 font-bold text-[#1f7a4d]">Feature: {linked}</span>
+      : <button type="button" className="min-h-7 rounded-full border border-dashed border-[#d8a24a] bg-[#fdf0d8] px-2.5 font-bold text-[#8a5200] hover:border-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Vincular ${file.name} a uma feature`} onClick={() => setDialog({ kind: 'organize', files: [file] })}>+ Vincular feature</button>;
   }
 
   async function downloadOne(file: ProjectFile) {
@@ -115,6 +130,9 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
         <option value="name">Nome</option>
         <option value="size">Tamanho</option>
       </select>
+      <div role="group" aria-label="Visualização" className="flex rounded-lg border border-line-strong bg-white p-0.5">
+        {([['grid', 'Grade'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`h-9 rounded-md px-3 text-ui-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === value ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600'}`} onClick={() => changeView(value)}>{label}</button>)}
+      </div>
       {filtersActive && <Button type="button" variant="ghost" size="sm" onClick={() => { setGroup('all'); setFeatureFilter('all'); setSearch(''); }}>Limpar filtros</Button>}
     </div>
 
@@ -155,15 +173,16 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
                       <span className="hidden text-ui-xs text-muted-strong sm:inline">{item.hint}</span>
                       <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => downloadMany(items, `Baixar grupo ${item.label}`, `${slug(projectName)}-${slug(item.label)}`)}>⤓ Baixar grupo</Button>
                     </header>
-                    {open && <ul className="m-0 list-none p-0">{items.map(file => {
-                      const linked = featureName(file.featureId);
+                    {open && view === 'grid' && <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 p-3">{items.map(file => <FileCard key={file.id} token={token} projectId={projectId} file={file} checked={selected.has(file.id)} featureBadge={featureBadge(file)}
+                      onToggle={() => toggle(file.id)} onPreview={() => setDialog({ kind: 'preview', index: previewFiles.findIndex(entry => entry.id === file.id) })} onDownload={() => void downloadOne(file)}
+                      onOrganize={() => setDialog({ kind: 'organize', files: [file] })} onRename={() => setDialog({ kind: 'rename', file })} onDelete={() => setDialog({ kind: 'delete', files: [file] })} />)}</ul>}
+                    {open && view === 'list' && <ul className="m-0 list-none p-0">{items.map(file => {
                       return <li key={file.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-3 py-2 last:border-b-0 max-[640px]:grid-cols-[auto_minmax(0,1fr)]">
                         <input type="checkbox" aria-label={`Selecionar ${file.name}`} checked={selected.has(file.id)} onChange={() => toggle(file.id)} />
                         <div className="grid min-w-0 gap-0.5">
                           <button type="button" className="justify-self-start text-left font-mono text-ui-sm font-semibold wrap-anywhere text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setDialog({ kind: 'preview', index: previewFiles.findIndex(entry => entry.id === file.id) })}>{file.name}</button>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ui-xs text-muted-strong">{formatSize(file.size)} · {formatDate(file.createdAt)}{file.uploadedBy ? ` · ${file.uploadedBy}` : ''}
-                            {linked ? <span className="rounded-full bg-[#e2f4ea] px-2 py-0.5 font-bold text-[#1f7a4d]">Feature: {linked}</span>
-                              : <button type="button" className="min-h-7 rounded-full border border-dashed border-[#d8a24a] bg-[#fdf0d8] px-2.5 font-bold text-[#8a5200] hover:border-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Vincular ${file.name} a uma feature`} onClick={() => setDialog({ kind: 'organize', files: [file] })}>+ Vincular feature</button>}</span>
+                            {featureBadge(file)}</span>
                         </div>
                         <div className="flex flex-wrap justify-end gap-1.5 max-[640px]:col-span-2 max-[640px]:justify-start">
                           <Button type="button" className={buttonSecondarySmall} aria-label={`Baixar ${file.name}`} onClick={() => void downloadOne(file)}>⤓ Baixar</Button>
@@ -175,6 +194,10 @@ export function FilesPage({ token, nonce, projectId, projectName, notify }: { to
                     })}</ul>}
                   </section>;
                 })}
+              <button type="button" className="grid min-h-24 justify-items-center gap-1 rounded-ui-md border-2 border-dashed border-[#b9c1f5] bg-[#fbfcff] px-4 py-5 text-center hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setDialog({ kind: 'upload', files: [] })}>
+                <strong className="text-ui-md text-ink">Solte arquivos aqui ou clique para escolher</strong>
+                <span className="text-ui-sm text-muted-strong">Até 25 MiB por arquivo</span>
+              </button>
             </div>
           </div>}
 
