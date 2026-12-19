@@ -11,6 +11,7 @@ import { areaLabel, typeLabel } from '../../lib/labels';
 import { TaskStatusBadge } from '../tasks/components/TaskStatusBadge';
 import { statusLabels } from '../tasks/status';
 import { ReportExportDialog } from './ReportExportDialog';
+import { ReportPresentation } from './ReportPresentation';
 import { buildReport, filterReportTasks, formatGeneratedAt, groupReportTasks, headline, reportStatusOrder, typeOptions, type ReportFilters, type ReportGroupBy } from './report-model';
 
 type ReportView = 'overview' | 'tasks';
@@ -182,6 +183,7 @@ function TaskList({ tasks, featureNames, onOpenTask }: { tasks: Task[]; featureN
 export function ProjectReportPage({ token, nonce, projectId, projectName, tasks, updatedAt, isPending, isError, error, refreshing, initialView = 'overview', onRefresh, onOpenTask, onShowMarkdown }: ProjectReportPageProps) {
   const [view, setView] = useState<ReportView>(initialView);
   const [exporting, setExporting] = useState(false);
+  const [presenting, setPresenting] = useState(false);
   // Só os nomes das features; o agrupamento continua funcionando se a consulta falhar.
   const features = useQuery({
     queryKey: ['report-features', nonce, projectId],
@@ -198,6 +200,7 @@ export function ProjectReportPage({ token, nonce, projectId, projectName, tasks,
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Atualizando…' : 'Atualizar'}</Button>
         <Button variant="outline" onClick={onShowMarkdown}>Ver em Markdown</Button>
+        <Button variant="outline" onClick={() => setPresenting(true)} disabled={isPending || isError || !tasks.length}>Apresentar</Button>
         <Button onClick={() => setExporting(true)} disabled={isPending || isError}>Exportar</Button>
       </div>
     </header>
@@ -208,6 +211,7 @@ export function ProjectReportPage({ token, nonce, projectId, projectName, tasks,
       : isError ? <ErrorNotice error={error} onRetry={onRefresh} retrying={refreshing} title="Não foi possível gerar o relatório" />
         : view === 'overview' ? <Overview tasks={tasks} onOpenTask={onOpenTask} />
           : <TaskList tasks={tasks} featureNames={featureNames} onOpenTask={onOpenTask} />}
+    {presenting && <ReportPresentation tasks={tasks} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames }} onClose={() => setPresenting(false)} />}
     {exporting && <ReportExportDialog tasks={tasks} meta={{ projectName, generatedAt: updatedAt || Date.now(), featureNames }} onClose={() => setExporting(false)} />}
   </section>;
 }

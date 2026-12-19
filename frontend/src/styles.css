@@ -160,9 +160,13 @@
 }
 
 /* Exportação do relatório em PDF: na impressão, só a versão para papel fica visível. */
-.print-report { display: none; }
+.print-report { display: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print {
   @page { size: A4; margin: 16mm; }
+  @page slides { size: 1280px 720px; margin: 0; }
+  .print-slides { page: slides; }
+  .print-slides > section { break-after: page; break-inside: avoid; }
+  .print-slides > section:last-child { break-after: auto; }
   body.printing-report { background: #fff; min-height: 0; height: auto; overflow: visible; }
   body.printing-report > :not(.print-report) { display: none !important; }
   body.printing-report > .print-report { display: block; }

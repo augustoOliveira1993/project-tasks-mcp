@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Task } from '../../api';
 import { Button } from '../../components/ui/button';
@@ -8,6 +8,7 @@ import { areaLabel, typeLabel } from '../../lib/labels';
 import { statusLabels } from '../tasks/status';
 import { reportCsv, reportFileName, reportMarkdown, type ReportMeta } from './report-export';
 import { buildReport, formatGeneratedAt, groupReportTasks, headline } from './report-model';
+import { usePrint } from './use-print';
 
 type Format = 'pdf' | 'markdown' | 'csv';
 const formats: Array<{ value: Format; title: string; hint: string; action: string }> = [
@@ -59,21 +60,7 @@ export function ReportExportDialog({ tasks, meta, onClose }: { tasks: Task[]; me
   const [printing, setPrinting] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  // Imprime só depois que a versão para papel está no DOM; o título vira o nome sugerido do PDF.
-  useEffect(() => {
-    if (!printing) return;
-    const title = document.title;
-    const done = () => setPrinting(false);
-    document.title = reportFileName(meta);
-    document.body.classList.add('printing-report');
-    window.addEventListener('afterprint', done);
-    window.print();
-    return () => {
-      window.removeEventListener('afterprint', done);
-      document.body.classList.remove('printing-report');
-      document.title = title;
-    };
-  }, [printing]);
+  usePrint(printing, reportFileName(meta), () => setPrinting(false));
 
   function run() {
     if (format === 'pdf') setPrinting(true);

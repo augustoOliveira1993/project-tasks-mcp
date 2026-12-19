@@ -7,12 +7,13 @@ import { resolve } from 'node:path';
 import { createServer } from 'vite';
 
 const vite = await createServer({ configFile: resolve(process.cwd(), 'frontend/vite.config.ts'), server: { middlewareMode: true }, appType: 'custom' });
-const [model, { ProjectReportPage }, routes, exporter, { PrintReport }] = await Promise.all([
+const [model, { ProjectReportPage }, routes, exporter, { PrintReport }, { buildSlides }] = await Promise.all([
   vite.ssrLoadModule('/src/features/report/report-model.ts'),
   vite.ssrLoadModule('/src/features/report/ProjectReportPage.tsx'),
   vite.ssrLoadModule('/src/route-state.ts'),
   vite.ssrLoadModule('/src/features/report/report-export.ts'),
-  vite.ssrLoadModule('/src/features/report/ReportExportDialog.tsx')
+  vite.ssrLoadModule('/src/features/report/ReportExportDialog.tsx'),
+  vite.ssrLoadModule('/src/features/report/ReportPresentation.tsx')
 ]);
 after(async () => { await vite.close(); });
 
@@ -90,4 +91,15 @@ test('versão para impressão inclui o anexo apenas quando pedido', () => {
   assert.match(print(false), /Progresso por área/);
   assert.doesNotMatch(print(false), /Cancelada \(1\)/);
   assert.match(print(true), /Cancelada \(1\)/);
+});
+
+test('apresentação tem quatro slides com os números do projeto', () => {
+  const slides = buildSlides(tasks, meta);
+  assert.equal(slides.length, 4);
+  const html = slides.map((slide: any) => renderToStaticMarkup(slide));
+  assert.match(html[0], /33%/);
+  assert.match(html[1], /1 entrega concluída; 2 ainda em aberto/);
+  assert.match(html[2], /concentra o trabalho restante/);
+  assert.match(html[3], /Migração de estoque/);
+  assert.match(html[3], /1 tarefa com prazo vencido/);
 });
